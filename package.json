@@ -9,7 +9,8 @@
     "deploy": "vite build && wrangler deploy",
     "typecheck": "tsc -p app && tsc -p worker",
     "scenes": "node pipeline/build-scenes.mjs && node pipeline/check-scenes.mjs",
-    "migrate": "wrangler d1 migrations apply jp-practice --remote"
+    "migrate": "wrangler d1 migrations apply jp-practice --remote",
+    "feedback": "wrangler d1 execute jp-practice --remote --command \"SELECT id, created, scene_id, text FROM requests WHERE status = 'open' ORDER BY id\""
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",

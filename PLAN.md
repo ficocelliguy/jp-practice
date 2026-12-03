@@ -8,6 +8,12 @@ Japanese, answers out loud within a few seconds, and corrects me without deraili
 
 ---
 
+## 0. TODO
+- app gets cut off sometimes when it starts speaking when used over bluetooth (needs testing)
+- No real way to end lesson (needs testing)
+- Teacher jumps in every line - make many lines just between me and the roleplayer, with the teacher largely providing corrections. premptive teacher comments should be more for hard concepts or other things I am likely to miss just from an in-world remark (needs testing)
+- make a simple local command for all of the buttons like pause or end lesson (needs testing)
+
 ## 1. Requirements
 
 **Conversation**
@@ -109,8 +115,9 @@ can be swapped (e.g. paid STT/TTS) without touching lesson logic.
    recognizer restarts immediately, and if I keep talking the new text is appended. Saying "えーと…" also
    extends the turn. Prevents cutting me off while I search for a word.
 4. **Local commands first** (instant, no LLM): もう一度 / "again" (replay last line), ゆっくり / "slower",
-   英語で / "in English", 次 / "next" (next scene), ちょっと待って / "pause" (stop until "再開"/"resume"),
-   終わり / "finish" (go to wrap-up). Everything else goes to the LLM.
+   英語で / "in English", 次 / "next" (next scene), ちょっと待って / "pause" (mic stays on for "再開"/"resume"),
+   ストップ / "stop" (same as the Stop button: save now, resumable), 終わり / "end the lesson" (goodbye and
+   wrap-up, then save), フィードバック / "feedback". Everything else goes to the LLM.
 5. **Thinking → Speaking:** mic is off while TTS plays (no hearing itself); restarts automatically when the
    last line finishes. A short earcon marks "your turn".
 6. **Silence handling:** if I say nothing for ~12 s, the partner prompts gently (「どうですか？」); after
@@ -153,7 +160,10 @@ trimmed to the last ~12 turns plus a running summary; thinking off for the partn
 ## 6. Teacher & feedback rules (go into the system prompt)
 
 **Roles:** the **partner** stays in character, Japanese only. The **teacher** is a separate voice that
-steps in briefly and returns the floor to the partner.
+mostly stays quiet: it corrects mistakes, answers questions about the language, helps when the partner's
+rephrasing didn't unstick me, and gives an occasional heads-up on things I'd miss from the scene alone
+(keigo hiding a familiar verb, counters, meaning-changing grammar, cultural expectations). Most replies are
+partner-only.
 
 **Language:** teacher speaks Japanese by default, simple N5–N4 level. Switches to English only when
 (a) I ask (英語で, "what does X mean", "explain"), or (b) explaining a grammar concept that basic Japanese
@@ -315,8 +325,9 @@ Cloudflare Access, deploy.
 `curriculum/scenes.json`), lesson picker (`/api/lesson/plan`: next scene / replay / chat rotation, tier, due
 review words as warm-up and cameos), end-of-session grading (`/api/session/end`, `prompts/review.md`; one Haiku
 call per session instead of per-turn events), Leitner scheduling in D1 (`items`, `item_events`, `sessions`,
-`scene_progress`), wrap-up card, scene/tier menu, 次 = next scene. *Still to do:* My words screen, export/import,
-"note to teacher", workshops (§3b of CURRICULUM.md), quick-check warm-up, verb-form tracking, partner voice by
+`scene_progress`), wrap-up card, scene/tier menu, 次 = next scene, spoken app feedback (say フィードバック or tap
+Feedback; saved to `requests` with the scene and last turns; `npm run feedback` lists open ones). *Still to do:*
+My words screen, export/import, workshops (§3b of CURRICULUM.md), quick-check warm-up, verb-form tracking, partner voice by
 scene gender. Original scope: Data pipeline, tap-lookup + kanji parts, D1 persistence, Leitner picker,
 wrap-up screen, export/import, "note to teacher", ~30 scenarios.
 

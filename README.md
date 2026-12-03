@@ -56,6 +56,7 @@ Open the URL in Chrome → Settings → enter passcode → **Test voices** → �
 - [ ] The lesson card above the transcript shows today's scene, tier and reason. *Change lesson* lets you pick a scene/tier.
 - [ ] Start: the teacher names the scene's place (not always the コンビニ), and the partner fits the scene's role.
 - [ ] Say 次: the next scene starts without a tap, and a wrap-up card for the previous one appears in the transcript.
+- [ ] Say フィードバック (or tap Feedback), then speak in English: "Saved." plays, the lesson carries on, and `npm run feedback` shows it. Saying "cancel" saves nothing.
 - [ ] Say 終わり: spoken wrap-up, then a wrap-up card (tier result, corrections, words up/down).
 - [ ] Next session: the picker suggests a different scene or a replay, and words you missed come back as warm-up.
 - [ ] Tier 3 (pick it in the menu): a twist shows up partway through.

@@ -54,7 +54,7 @@ main {
 
 .controls { display: flex; gap: 10px; }
 .controls #start { flex: 1; }
-#pause {
+#stop, #feedback {
   font-size: 1.2rem;
   font-weight: 700;
   padding: 0 22px;
@@ -63,7 +63,10 @@ main {
   background: #2a2e36;
   color: var(--text);
 }
-#pause[hidden] { display: none; }
+#stop, #feedback { font-size: 1rem; padding: 0 14px; }
+#stop { color: var(--muted); }
+#stop.resume { color: white; background: #2f6fed; border-color: #2f6fed; }
+#stop[hidden], #feedback[hidden] { display: none; }
 .replay {
   align-self: start;
   width: 40px;

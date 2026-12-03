@@ -264,7 +264,7 @@ Replaying the same scene is good for retention, but only if it isn't identical e
 
 | Tier | Partner behavior | Goal |
 |---|---|---|
-| 1 — Guided | Slow, plain です/ます, mostly yes/no or either/or questions, teacher hints freely | Say the targets at all |
+| 1 — Guided | Slow, plain です/ます, mostly yes/no or either/or questions, partner rephrases first, teacher hints if still stuck | Say the targets at all |
 | 2 — Natural | Normal speed, open questions, light service keigo | Hold the scene without hints |
 | 3 — Real | Real-shop keigo and speed, one twist, teacher only steps in for significant mistakes | Cope with surprises |
 

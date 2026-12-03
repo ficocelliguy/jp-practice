@@ -71,6 +71,11 @@ export const fetchPlan = (passcode: string, opts: { sceneId?: string; tier?: num
 export const endSession = (passcode: string, body: unknown) =>
   post<SessionResult | { skipped: string }>("/api/session/end", passcode, body);
 
+export const sendFeedback = (
+  passcode: string,
+  body: { text: string; sessionId?: string; sceneId?: string; context: { role: string; content: string }[] },
+) => post<{ id: number }>("/api/feedback", passcode, body);
+
 // ---------- lesson card ----------
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const TIER_NAME = { 1: "guided", 2: "natural", 3: "real" } as const;

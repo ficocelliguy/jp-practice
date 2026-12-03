@@ -177,7 +177,7 @@ export type Turn = { role: "user" | "assistant"; content: string };
 const MODEL = "claude-haiku-5-5";
 
 export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: string; DB: D1Database }): Promise<Response> {
-  let body: { sessionId?: unknown; plan?: unknown; history?: unknown; started?: unknown; today?: unknown; model?: unknown };
+  let body: { sessionId?: unknown; plan?: unknown; history?: unknown; context?: unknown; started?: unknown; today?: unknown; model?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -185,20 +185,18 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
   }
   const plan = parsePlan(body.plan);
   const sessionId = typeof body.sessionId === "string" && /^[\w-]{8,64}$/.test(body.sessionId) ? body.sessionId : "";
-  const history = Array.isArray(body.history)
-    ? (body.history as Turn[])
-        .filter((t) => t && (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
-        .slice(-200)
-        .map((t) => ({ role: t.role, content: t.content.slice(0, 2000) }))
-    : [];
+  const history = turns(body.history, 200);
+  // Turns already graded by an earlier call for this session (Stop, then Resume): context only.
+  const context = turns(body.context, 40);
   if (!plan || !sessionId || !history.length) return json({ error: "bad_request" }, 400);
   const today = isDay(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const started = typeof body.started === "string" ? body.started.slice(0, 40) : new Date().toISOString();
   const learnerTurns = history.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$/.test(t.content)).length;
-  if (learnerTurns < 2) return json({ skipped: "too_short", learnerTurns });
+  if (learnerTurns < (context.length ? 1 : 2)) return json({ skipped: "too_short", learnerTurns });
 
   const targets = targetsFor(plan);
-  const transcript = history.map((t) => (t.role === "user" ? `LEARNER: ${t.content}` : t.content)).join("\n");
+  const lines = (ts: Turn[]) => ts.map((t) => (t.role === "user" ? `LEARNER: ${t.content}` : t.content)).join("\n");
+  const transcript = lines(history);
 
   // 1. Grade.
   let review: Review;
@@ -211,7 +209,11 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
       messages: [
         {
           role: "user",
-          content: JSON.stringify({ transcript, targets: targets.map(({ id, kind, text }) => ({ id, kind, text })) }),
+          content: JSON.stringify({
+            ...(context.length ? { earlier: lines(context) } : {}),
+            transcript,
+            targets: targets.map(({ id, kind, text }) => ({ id, kind, text })),
+          }),
         },
       ],
       thinking: { type: "disabled" },
@@ -233,17 +235,47 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
       today,
       learnerTurns,
       model: typeof body.model === "string" ? body.model.slice(0, 20) : "",
+      continued: context.length > 0,
     }),
   );
 }
 
-/** Apply a graded review: Leitner updates, item events, scene tier, and the session row. */
+function turns(raw: unknown, max: number): Turn[] {
+  return Array.isArray(raw)
+    ? (raw as Turn[])
+        .filter((t) => t && (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
+        .slice(-max)
+        .map((t) => ({ role: t.role, content: t.content.slice(0, 2000) }))
+    : [];
+}
+
+/** Apply a graded review: Leitner updates, item events, scene tier, and the session row. A continued
+ *  review covers only the turns after an earlier save of the same session; the session row and the
+ *  scene tier then count both parts, and the scene run isn't counted twice. */
 export async function saveReview(
   db: D1Database,
   review: Review,
-  s: { sessionId: string; plan: LessonPlan; history: Turn[]; started: string; today: string; learnerTurns: number; model: string },
+  s: {
+    sessionId: string;
+    plan: LessonPlan;
+    history: Turn[];
+    started: string;
+    today: string;
+    learnerTurns: number;
+    model: string;
+    continued?: boolean;
+  },
 ) {
-  const { sessionId, plan, history, started, today, learnerTurns } = s;
+  const { sessionId, plan, started, today } = s;
+  const prev = s.continued
+    ? await db
+        .prepare("SELECT turns, review_json, transcript_json FROM sessions WHERE id = ?1")
+        .bind(sessionId)
+        .first<{ turns: number; review_json: string; transcript_json: string }>()
+    : null;
+  const prevReview = prev ? (JSON.parse(prev.review_json) as Review) : null;
+  const history = prev ? [...(JSON.parse(prev.transcript_json) as Turn[]), ...s.history] : s.history;
+  const learnerTurns = (prev?.turns ?? 0) + s.learnerTurns;
   const scene = getScene(plan.sceneId)!;
   const targets = targetsFor(plan);
   // 2. Schedule. Only outcomes for known targets count; recognize outcomes only for recognize targets.
@@ -317,16 +349,32 @@ export async function saveReview(
   }
 
   // 3. Scene tier (§7a): ≤1 significant correction and ≥80% of the scene's produce words used.
-  const significant = (review.corrections ?? []).filter((c) => c.kind === "significant").length;
-  const used = scene.produce.filter((w) =>
-    ["confident", "helped", "corrected_simple"].includes(graded.get(w.id)?.outcome ?? ""),
+  const allCorrections = [...(prevReview?.corrections ?? []), ...(review.corrections ?? [])];
+  const significant = allCorrections.filter((c) => c.kind === "significant").length;
+  const USED = ["confident", "helped", "corrected_simple"];
+  const prevOutcome = new Map((prevReview?.items ?? []).map((i) => [i.id, i.outcome as string]));
+  const used = scene.produce.filter(
+    (w) => USED.includes(graded.get(w.id)?.outcome ?? "") || USED.includes(prevOutcome.get(w.id) ?? ""),
   ).length;
+  // Saved as one review for the whole session: newer outcomes win, except a not_used one.
+  const merged: Review = prevReview
+    ? {
+        items: [
+          ...prevReview.items.filter((i) => !review.items.some((n) => n.id === i.id && n.outcome !== "not_used")),
+          ...review.items.filter((n) => n.outcome !== "not_used" || !prevOutcome.has(n.id)),
+        ],
+        incidental: [...(prevReview.incidental ?? []), ...(review.incidental ?? [])],
+        corrections: allCorrections,
+        summary_en: review.summary_en,
+        remember: review.remember,
+      }
+    : review;
   const tierPassed = significant <= 1 && used >= Math.ceil(scene.produce.length * 0.8);
   stmts.push(
     db.prepare(
       `INSERT INTO scene_progress (scene_id, tier_reached, runs, last_run) VALUES (?1, ?2, 1, ?3)
-       ON CONFLICT(scene_id) DO UPDATE SET runs = runs + 1, last_run = ?3, tier_reached = MAX(tier_reached, ?2)`,
-    ).bind(scene.id, tierPassed ? plan.tier : 0, today),
+       ON CONFLICT(scene_id) DO UPDATE SET runs = runs + ?4, last_run = ?3, tier_reached = MAX(tier_reached, ?2)`,
+    ).bind(scene.id, tierPassed ? plan.tier : 0, today, prev ? 0 : 1),
     db.prepare(
       `INSERT OR REPLACE INTO sessions (id, started, ended, scene_id, tier, twist, model, turns, tier_passed, summary_en, plan_json, review_json, transcript_json)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
@@ -342,7 +390,7 @@ export async function saveReview(
       tierPassed ? 1 : 0,
       (review.summary_en ?? "").slice(0, 1000),
       JSON.stringify(plan),
-      JSON.stringify(review),
+      JSON.stringify(merged),
       JSON.stringify(history),
     ),
   );

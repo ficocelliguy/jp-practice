@@ -7,7 +7,7 @@ import { Speaker, defaultCloudChoice, loadCloudVoices, loadVoices, type CloudVoi
 import { Recorder, toWav16k } from "./recorder";
 import { streamTurn, type LineTag, type Message, type TurnTimings } from "./turn";
 import { LookupSheet, annotate, renderPlain, renderTokens, type Token } from "./lookup";
-import { LessonCard, endSession, fetchPlan, localDay, renderWrapup, type LessonPlan, type SceneInfo } from "./lesson";
+import { LessonCard, endSession, fetchPlan, localDay, renderWrapup, sendFeedback, type LessonPlan, type SceneInfo } from "./lesson";
 
 // ---------- settings ----------
 interface Settings {
@@ -58,7 +58,8 @@ const statusLabel = $("status-label");
 const liveEl = $("live");
 const micEl = $("mic");
 const startBtn = $<HTMLButtonElement>("start");
-const pauseBtn = $<HTMLButtonElement>("pause");
+const stopBtn = $<HTMLButtonElement>("stop");
+const feedbackBtn = $<HTMLButtonElement>("feedback");
 const transcriptEl = $("transcript");
 const latencyEl = $("latency");
 const logBody = $("log-body");
@@ -82,7 +83,12 @@ let wakeLock: WakeLockSentinel | null = null;
 let plan: LessonPlan | null = null;
 let planPicked = false; // chosen in the menu rather than by the picker
 let scenes: SceneInfo[] = [];
-let session: { id: string; started: string; plan: LessonPlan } | null = null;
+// gradedUpTo: history before this index is already graded and saved (Stop, then Resume).
+let session: { id: string; started: string; plan: LessonPlan; gradedUpTo: number } | null = null;
+// Set by the Stop button: the stopped session can still be resumed until a new lesson starts.
+let resumable = false;
+// Set while the next English turn is app feedback; thenPause returns to paused once it's saved.
+let feedback: { thenPause: boolean } | null = null;
 interface TurnLog {
   n: number;
   model: string;
@@ -130,7 +136,7 @@ function sttEvent() {
   lastSttEventAt = performance.now();
 }
 window.setInterval(() => {
-  if (state !== "listening") return;
+  if (!micWanted()) return;
   // Chrome normally ends a recognizer within ~8 s of silence (and we restart it). No event at all for
   // 15 s means it died quietly: restart it.
   if (performance.now() - lastSttEventAt > 15_000 && !utterance) {
@@ -153,6 +159,7 @@ const listener = new Listener({
   },
   onPartial(text) {
     sttEvent();
+    if (state === "paused" && wakeWords) return void wakeCommand(utterance + text);
     if (state !== "listening") return;
     if (text) {
       lastSpeechAt = performance.now();
@@ -162,6 +169,11 @@ const listener = new Listener({
   },
   onFinal(text) {
     sttEvent();
+    if (state === "paused" && wakeWords) {
+      utterance += text;
+      if (!wakeCommand(utterance)) utterance = "";
+      return;
+    }
     if (state !== "listening") return;
     utterance += text;
     lastSpeechAt = performance.now();
@@ -170,16 +182,25 @@ const listener = new Listener({
   },
   onEnd() {
     sttEvent();
+    if (state === "paused" && wakeWords) {
+      utterance = "";
+      return restartRecognizer();
+    }
     if (state !== "listening") return;
     if (utterance.trim()) {
       // Patience window: keep listening; submit only if nothing more is said.
-      const wait = FILLER_RE.test(utterance) ? settings.patienceMs * 3 : settings.patienceMs;
+      const wait = feedback
+        ? Math.max(2500, settings.patienceMs * 2) // thinking aloud in English pauses longer
+        : FILLER_RE.test(utterance)
+          ? settings.patienceMs * 3
+          : settings.patienceMs;
       clearTimeout(patienceTimer);
       patienceTimer = window.setTimeout(() => {
         if (state === "listening") submitUtterance();
       }, wait);
     } else {
       const quietFor = performance.now() - listenStartedAt;
+      if (feedback && quietFor > NUDGE_AFTER_MS) return finishFeedback("No feedback heard. Back to the lesson.");
       if (quietFor > PAUSE_AFTER_MS) return pause("聞こえなかったので一時停止しました");
       if (quietFor > NUDGE_AFTER_MS && !nudged) {
         nudged = true;
@@ -202,12 +223,17 @@ const listener = new Listener({
 
 // ---------- loop ----------
 function setState(s: State) {
+  if (s !== "paused") wakeWords = false;
   state = s;
   statusEl.dataset.state = s;
   statusLabel.textContent =
-    { idle: "スタートを押してください", listening: listener.lang === "en-US" ? "Listening (English)…" : "聞いています…", thinking: "考え中…", speaking: "話しています · tap to reply", paused: "一時停止中" }[s];
-  startBtn.textContent = s === "idle" ? "Start lesson" : s === "paused" ? "Resume" : "Stop";
-  pauseBtn.hidden = s === "idle" || s === "paused";
+    { idle: "スタートを押してください", listening: feedback ? "Listening for feedback…" : listener.lang === "en-US" ? "Listening (English)…" : "聞いています…", thinking: "考え中…", speaking: "話しています · tap to reply", paused: "一時停止中 · 「再開」で続ける" }[s];
+  startBtn.textContent = s === "idle" ? "Start lesson" : s === "paused" ? "Resume" : "Pause";
+  const undoable = s === "idle" && resumable;
+  stopBtn.hidden = s === "idle" && !undoable;
+  stopBtn.textContent = undoable ? "Resume" : "Stop";
+  stopBtn.classList.toggle("resume", undoable);
+  feedbackBtn.hidden = s === "idle";
   if (s !== "listening") micEl.textContent = "";
 }
 
@@ -218,26 +244,72 @@ function restartRecognizer() {
   restartTimes.push(now);
   const delay = restartTimes.length > 4 ? 800 : 0;
   window.setTimeout(() => {
-    if (state !== "listening") return;
+    if (!micWanted()) return;
     try {
       listener.start();
     } catch (e) {
       note(`restart failed: ${(e as Error).message}`);
-      window.setTimeout(() => state === "listening" && listener.start(), 1000);
+      window.setTimeout(() => micWanted() && listener.start(), 1000);
     }
   }, delay);
+}
+
+// Paused by voice or the Pause button: the mic stays on, but only listens for the commands in wakeCommand.
+let wakeWords = false;
+const micWanted = () => state === "listening" || (state === "paused" && wakeWords);
+
+/** While paused, keep the recognizer running so 再開 / "resume" (or "stop", 終わり, "feedback") works by voice. */
+function listenForResume() {
+  wakeWords = true;
+  utterance = "";
+  listener.lang = "ja-JP";
+  sttEvent();
+  try {
+    listener.start();
+  } catch (e) {
+    note(`listen failed: ${(e as Error).message}`);
+  }
+}
+
+function stopWakeWords() {
+  if (!wakeWords) return;
+  wakeWords = false;
+  listener.abort();
+}
+
+/** Act on a command heard while paused. Everything else is ignored. */
+function wakeCommand(heard: string): boolean {
+  const t = squash(heard);
+  if (!t || t.length > 20) return false;
+  if (RESUME_RE.test(t)) {
+    stopWakeWords();
+    resume();
+  } else if (STOP_RE.test(t)) {
+    stopWakeWords();
+    stopResumable();
+  } else if (isEndRequest(heard)) {
+    stopWakeWords();
+    addLine("you", heard);
+    nudged = false;
+    sendTurn("[WRAPUP]", "");
+  } else if (FEEDBACK_RE.test(t)) {
+    stopWakeWords();
+    startFeedback();
+  } else return false;
+  return true;
 }
 
 /** Set by the "English" command or a garbled-English turn: the next listen uses the English recognizer once. */
 let englishNext = false;
 
 function listen() {
-  listener.lang = englishNext ? "en-US" : "ja-JP";
+  listener.lang = englishNext || feedback ? "en-US" : "ja-JP";
   englishNext = false;
   utterance = "";
   liveEl.textContent = "";
   listenStartedAt = performance.now();
   lastSpeechAt = 0;
+  speaker.sleep();
   setState("listening");
   try {
     listener.start();
@@ -255,7 +327,16 @@ function submitUtterance() {
   liveEl.textContent = "";
   const spokeEnglish = listener.lang === "en-US";
   if (!heard) return listen();
+  if (feedback) return void saveFeedback(heard);
   nudged = false;
+  if (STOP_RE.test(squash(heard))) {
+    addLine(spokeEnglish ? "you-en" : "you", heard);
+    return stopResumable();
+  }
+  if (isEndRequest(heard)) {
+    addLine(spokeEnglish ? "you-en" : "you", heard);
+    return sendTurn("[WRAPUP]", "");
+  }
   if (spokeEnglish) return sendTurn(`[EN] ${heard}`, heard);
   if (handleCommand(heard)) return;
   if (settings.dualAsr && (ENGLISH_TRIGGER.test(heard) || looksLikeEnglish(heard))) return dualTranscribe(heard, recording);
@@ -322,11 +403,16 @@ function askForEnglish(prompt: string) {
 
 /** Local voice commands that never need the model. Only short utterances count as commands. */
 function handleCommand(heard: string): boolean {
-  const t = heard.replace(/[\s。、！？!?.]/g, "").toLowerCase();
-  if (t.length > 12) return false;
+  const t = squash(heard);
+  if (t.length > 16) return false;
   if (/^(english|englishplease|イングリッシュ|イングリッシュプリーズ|英語モード|えいごモード)$/.test(t)) {
     addLine("you", heard);
     askForEnglish("Go ahead in English.");
+    return true;
+  }
+  if (FEEDBACK_RE.test(t)) {
+    addLine("you", heard);
+    startFeedback();
     return true;
   }
   if (/^(もう一度|もういちど|もう一回|もういっかい|アゲイン|again)(お願いします|おねがいします|ください)?$/.test(t)) {
@@ -343,9 +429,10 @@ function handleCommand(heard: string): boolean {
     replay();
     return true;
   }
-  if (/^(ちょっと待って|ちょっとまって|待って|まって|pause)$/.test(t)) {
+  if (PAUSE_RE.test(t)) {
     addLine("you", heard);
-    pause("一時停止しました");
+    pause("一時停止しました。「再開」で続けます。");
+    listenForResume();
     return true;
   }
   if (/^(次|つぎ|次の場面|つぎのばめん|次へ|next)$/.test(t)) {
@@ -353,12 +440,75 @@ function handleCommand(heard: string): boolean {
     void nextScene();
     return true;
   }
-  if (/^(終わり|おわり|終わります|おわります|おしまい|finish)$/.test(t)) {
-    addLine("you", heard);
-    sendTurn("[WRAPUP]", "");
-    return true;
-  }
   return false;
+}
+
+const squash = (heard: string) => heard.replace(/[\s。、！？!?.,']/g, "").toLowerCase();
+const PAUSE_RE = /^(ちょっと待って|ちょっとまって|待って|まって|待ってください|まってください|一時停止|いちじていし|ポーズ|pause|pausethelesson|holdon|waitaminute|wait)$/;
+const RESUME_RE = /^(再開|さいかい|再開します|さいかいします|再開してください|続けて|つづけて|続けてください|つづけてください|続けましょう|つづけましょう|もういいです|大丈夫です|だいじょうぶです|resume|continue|goon|imback|letscontinue)$/;
+// The Stop button: save now, Resume stays possible. Ending the lesson politely (isEndRequest) gets a goodbye first.
+const STOP_RE = /^(ストップ|すとっぷ|停止|ていし|中止|ちゅうし|stop|stopnow|stopthelesson)$/;
+const FEEDBACK_RE = /^(feedback|フィードバック|フィードバックモード|メモ)$/;
+
+/** A short turn asking to end the lesson, in Japanese or English. Longer ones reach Claude, which ends
+ *  the session with an [END] line. */
+function isEndRequest(heard: string): boolean {
+  const t = squash(heard);
+  if (t.length > 45) return false;
+  return (
+    /^(もう)?(終わり|おわり|おしまい|終了|しゅうりょう)(にします|にしましょう|にしたいです|です|ます|お願いします|おねがいします)?$/.test(t) ||
+    /^(終わります|おわります|終わりましょう|おわりましょう|終わりたいです|おわりたいです)$/.test(t) ||
+    /^(今日は|きょうは)?(ここまで)(にします|にしましょう|です)?$/.test(t) ||
+    /^(ok|okay)?(lets|please|iwantto|iwouldliketo|idliketo)?(finish|end|stop|quit|wrapup|endit|stopit)(the|this)?(lesson|session|here|now|fornow|fortoday)?(andsave(my)?(progress)?)?(please)?$/.test(t) ||
+    /^(save(my)?progress|imdone|thatsall(fortoday)?|thatsitfortoday)$/.test(t)
+  );
+}
+
+// ---------- app feedback ----------
+/** Listens for one English turn and saves it as feedback about the app; it never reaches the lesson. */
+function startFeedback() {
+  const thenPause = state === "paused";
+  clearTimeout(patienceTimer);
+  listener.abort();
+  recorder.discard();
+  speaker.onIdle = null;
+  speaker.cancel();
+  if (streaming) abortCtl?.abort(); // the cut-off reply is kept as an interrupted turn
+  feedback = { thenPause };
+  note("Feedback: say it in English. Say \"cancel\" to skip.");
+  setState("speaking");
+  speaker.onIdle = () => state === "speaking" && listen();
+  speaker.speak("TE", "What's your feedback?");
+}
+
+async function saveFeedback(text: string) {
+  addLine("you-en", text);
+  if (/^(cancel|never ?mind)\W*$/i.test(text)) return finishFeedback("Cancelled.");
+  setState("thinking");
+  let reply = "Saved.";
+  try {
+    const p = session?.plan ?? plan;
+    await sendFeedback(settings.passcode, { text, sessionId: session?.id, sceneId: p?.sceneId, context: history.slice(-8) });
+    note("Feedback saved.");
+  } catch (e) {
+    reply = "Sorry, I couldn't save that.";
+    note(`Couldn't save feedback (${(e as Error).message}). It's still above if you want to copy it.`);
+  }
+  if (state !== "thinking") return; // paused or stopped meanwhile
+  finishFeedback(reply);
+}
+
+function finishFeedback(reply: string) {
+  const thenPause = feedback?.thenPause ?? false;
+  feedback = null;
+  if (thenPause) {
+    setState("paused");
+    listenForResume();
+    return note(reply);
+  }
+  setState("speaking");
+  speaker.onIdle = () => state === "speaking" && listen();
+  speaker.speak("TE", reply);
 }
 
 function replay() {
@@ -374,6 +524,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   if (shownText) addLine("you", shownText);
   history.push({ role: "user", content: userContent });
   setState("thinking");
+  speaker.warmUp(); // wakes Bluetooth while Claude replies
 
   const speechEnd = lastSpeechAt || performance.now();
   const timings: TurnTimings = { requestAt: performance.now() };
@@ -398,6 +549,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   lastReply = [];
   let streamDone = false;
   let failed = false;
+  let endRequested = userContent === "[WRAPUP]";
   speaker.onIdle = () => {
     if (streamDone && state === "speaking") listen();
   };
@@ -419,6 +571,10 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
           return;
         }
         if (signal.aborted) return; // interrupted: nothing more from this reply
+        if (tag === "END") {
+          endRequested = true;
+          return;
+        }
         if (tag === "ERR") {
           failed = true;
           note(`Error: ${text}`);
@@ -461,9 +617,10 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
     history.pop(); // keep user/assistant alternation intact
   }
   if (failed && !replyLines.length) return pause("エラーで一時停止しました");
-  if (userContent === "[WRAPUP]") {
-    speaker.onIdle = () => stop("おつかれさまでした！");
-    if (!speaker.speaking) stop("おつかれさまでした！");
+  if (endRequested) {
+    // Finish the goodbye, then stop listening and grade/save the session.
+    speaker.onIdle = () => state === "speaking" && stop("おつかれさまでした！");
+    if (!speaker.speaking && state !== "idle") stop("おつかれさまでした！");
     return;
   }
   if (!speaker.speaking && (state === "speaking" || state === "thinking")) listen();
@@ -471,6 +628,12 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
 
 // ---------- session control ----------
 async function start() {
+  if (resumable) {
+    // A new lesson instead of resuming: the stopped one is already saved.
+    resumable = false;
+    session = null;
+    if (!planPicked) plan = null;
+  }
   if (!sttSupported()) return note("This browser has no speech recognition. Use Chrome on Android.");
   if (!settings.passcode) {
     settingsDialog.showModal();
@@ -485,7 +648,7 @@ async function start() {
 }
 
 function beginScene(p: LessonPlan) {
-  session = { id: crypto.randomUUID(), started: new Date().toISOString(), plan: p };
+  session = { id: crypto.randomUUID(), started: new Date().toISOString(), plan: p, gradedUpTo: 0 };
   lessonCard.setEnabled(false);
   history = [];
   lastReply = [];
@@ -523,37 +686,53 @@ async function loadPlan(opts: { sceneId?: string; tier?: number; exclude?: strin
 
 const lessonCard = new LessonCard((opts) => void loadPlan(opts));
 
-/** Grade the session that just ended, save it, and show the wrap-up card. Runs once per session. */
-async function finishSession() {
+/** Grade and save the session's turns since the last save, and show the wrap-up card. With keep, the
+ *  session stays resumable and a later call grades only what came after. Calls run one at a time. */
+function finishSession(opts: { keep?: boolean } = {}): Promise<void> {
   const s = session;
-  session = null;
+  if (!opts.keep) session = null;
   lessonCard.setEnabled(true);
-  if (!s) return;
-  const spoken = history.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$/.test(t.content));
-  if (spoken.length < 2) return;
+  if (!s) return grading;
+  const turns = [...history];
+  grading = grading.then(() => gradeTurns(s, turns));
+  return grading;
+}
+let grading: Promise<void> = Promise.resolve();
+
+async function gradeTurns(s: NonNullable<typeof session>, turns: Message[]) {
+  const from = Math.min(s.gradedUpTo, turns.length);
+  const fresh = turns.slice(from);
+  const spoken = fresh.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$/.test(t.content));
+  if (spoken.length < (from ? 1 : 2)) return;
   const pending = document.createElement("div");
   pending.className = "line line-note";
-  pending.textContent = "Grading this session…";
+  pending.textContent = from ? "Grading the rest of this session…" : "Grading this session…";
   transcriptEl.append(pending);
   try {
     const r = await endSession(settings.passcode, {
       sessionId: s.id,
       plan: s.plan,
-      history: [...history],
+      context: turns.slice(Math.max(0, from - 40), from),
+      history: fresh,
       started: s.started,
       today: localDay(),
       model: settings.model,
     });
     if ("skipped" in r) pending.remove();
-    else pending.replaceWith(renderWrapup(r, scenes));
+    else {
+      s.gradedUpTo = turns.length;
+      pending.replaceWith(renderWrapup(r, scenes));
+    }
   } catch (e) {
     pending.textContent = `Couldn't save this session: ${(e as Error).message}`;
   }
-  // Ready for next time, unless a new scene has already started.
+  // Ready for next time, unless a lesson is running or can still be resumed.
   if (!session && !planPicked) void loadPlan();
 }
 
 function pause(reason: string) {
+  feedback = null;
+  wakeWords = false;
   clearTimeout(patienceTimer);
   listener.abort();
   recorder.discard();
@@ -566,6 +745,8 @@ function pause(reason: string) {
 /** Pause button: stop talking and listening so the transcript can be read. A reply still arriving keeps
  *  appearing on screen, silently. */
 function hold() {
+  feedback = null;
+  wakeWords = false;
   clearTimeout(patienceTimer);
   listener.abort();
   recorder.discard();
@@ -575,6 +756,7 @@ function hold() {
 }
 
 function resume() {
+  stopWakeWords();
   speaker.cancel(); // a replayed line would otherwise be heard by the mic
   speaker.unlock();
   requestWakeLock();
@@ -591,6 +773,8 @@ function resume() {
 /** Replay one transcript line in its own voice. Interrupts whatever is playing. */
 function replayLine(tag: Tag, text: string) {
   speaker.unlock();
+  const rearm = wakeWords;
+  stopWakeWords(); // the mic would hear the replay
   if (state === "thinking" || state === "speaking") hold();
   speaker.cancel();
   if (state === "listening") {
@@ -600,12 +784,32 @@ function replayLine(tag: Tag, text: string) {
     setState("speaking");
     speaker.onIdle = () => state === "speaking" && listen();
   } else {
-    speaker.onIdle = null;
+    speaker.onIdle = rearm ? () => state === "paused" && listenForResume() : null;
   }
   speaker.speak(tag, text);
 }
 
-function stop(reason?: string) {
+/** Stop button: end and save now, but keep the session so Resume can carry on from here. */
+function stopResumable() {
+  stop("停止しました", { keep: true });
+  resumable = session !== null;
+  setState("idle");
+}
+
+function resumeStopped() {
+  if (!resumable || !session) return;
+  resumable = false;
+  session.gradedUpTo = Math.min(session.gradedUpTo, history.length);
+  lessonCard.setEnabled(false);
+  speaker.unlock();
+  requestWakeLock();
+  nudged = false;
+  note("再開しました");
+  listen();
+}
+
+function stop(reason?: string, opts: { keep?: boolean } = {}) {
+  feedback = null;
   clearTimeout(patienceTimer);
   listener.abort();
   recorder.discard();
@@ -615,7 +819,7 @@ function stop(reason?: string) {
   wakeLock = null;
   setState("idle");
   if (reason) note(reason);
-  void finishSession();
+  void finishSession(opts);
 }
 
 /** Tap the light while it's talking: cut the reply off and listen right away. A reply still arriving is
@@ -630,12 +834,22 @@ function interrupt() {
 
 statusEl.addEventListener("click", interrupt);
 
-pauseBtn.addEventListener("click", hold);
+stopBtn.addEventListener("click", () => {
+  if (state === "idle") resumeStopped();
+  else stopResumable();
+});
+feedbackBtn.addEventListener("click", () => {
+  speaker.unlock();
+  startFeedback();
+});
 
 startBtn.addEventListener("click", () => {
   if (state === "idle") start();
   else if (state === "paused") resume();
-  else stop("停止しました");
+  else {
+    hold();
+    listenForResume();
+  }
 });
 
 document.addEventListener("visibilitychange", () => {

@@ -3,13 +3,13 @@
 
 import type { Tag } from "./tts";
 
-export type LineTag = Tag | "META" | "ERR";
+export type LineTag = Tag | "META" | "ERR" | "END";
 export interface Message {
   role: "user" | "assistant";
   content: string;
 }
 
-const TAG_RE = /^\[(P|T|TE|R|META|ERR)\]\s*/;
+const TAG_RE = /^\[(P|T|TE|R|META|ERR|END)\]\s*/;
 const SENTENCE_END = /[。！？!?]/;
 
 export class LineParser {
@@ -56,6 +56,7 @@ export class LineParser {
     if (m) {
       this.tag = m[1] as LineTag;
       text = text.slice(m[0].length).trim();
+      if (this.tag === "END") return this.emit("END", "");
     }
     // Skip fragments with nothing speakable (e.g. a lone 」 left after a sentence split).
     if (text && /[\p{L}\p{N}]/u.test(text)) this.emit(this.tag, text);

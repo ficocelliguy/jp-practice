@@ -41,6 +41,7 @@ export default {
     if (url.pathname === "/api/tts/usage") return json(await ttsUsage(env));
     if (url.pathname === "/api/lesson/plan" && req.method === "POST") return handlePlan(req, env);
     if (url.pathname === "/api/session/end" && req.method === "POST") return handleSessionEnd(req, env);
+    if (url.pathname === "/api/feedback" && req.method === "POST") return handleFeedback(req, env);
     return json({ error: "not_found" }, 404);
   },
 } satisfies ExportedHandler<Env>;
@@ -193,6 +194,33 @@ async function handlePlan(req: Request, env: Env): Promise<Response> {
     runs: byId.get(s.id)?.runs ?? 0,
   }));
   return json({ plan, scenes });
+}
+
+// ---------- app feedback ----------
+const MAX_FEEDBACK_CHARS = 2000;
+const MAX_FEEDBACK_CONTEXT = 8;
+
+/** Saves feedback about the app to `requests`. Body: {text, sessionId?, sceneId?, context?: Turn[]}. */
+async function handleFeedback(req: Request, env: Env): Promise<Response> {
+  let body: { text?: unknown; sessionId?: unknown; sceneId?: unknown; context?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > MAX_FEEDBACK_CHARS) return json({ error: "bad_text" }, 400);
+  const str = (v: unknown, max: number) => (typeof v === "string" && v ? v.slice(0, max) : null);
+  const context = (Array.isArray(body.context) ? body.context : [])
+    .filter((t): t is Turn => (t?.role === "user" || t?.role === "assistant") && typeof t.content === "string")
+    .slice(-MAX_FEEDBACK_CONTEXT)
+    .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_TURN_CHARS) }));
+  const row = await env.DB.prepare(
+    "INSERT INTO requests (created, text, session_id, scene_id, context_json) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
+  )
+    .bind(new Date().toISOString(), text, str(body.sessionId, 64), str(body.sceneId, 64), JSON.stringify(context))
+    .first<{ id: number }>();
+  return json({ id: row?.id });
 }
 
 // ---------- word annotations (furigana + tap-to-look-up) ----------

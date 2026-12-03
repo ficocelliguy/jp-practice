@@ -94,6 +94,12 @@ export function defaultCloudChoice(v: { ja: CloudVoice[]; en: CloudVoice[] }): V
   return { partner, teacher, english: best(v.en, "MALE") };
 }
 
+// A Bluetooth link sleeps when idle and clips the first syllables while it wakes (longer after the mic
+// held it in call mode). An inaudible hiss keeps it awake; Chrome stops a fully silent output stream.
+const WAKE_LEAD_MS = 600;
+const SLEEP_AFTER_IDLE_MS = 4000;
+const HISS_GAIN = 0.0002; // about -74 dBFS
+
 const SILENT_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
@@ -104,6 +110,9 @@ export class Speaker {
   private voices: SpeechSynthesisVoice[] = [];
   private audio: HTMLAudioElement | null = null;
   private clips = new Map<string, Promise<Blob | null>>(); // replays don't re-bill characters
+  private ctx: AudioContext | null = null;
+  private hiss: { src: AudioBufferSourceNode; since: number } | null = null;
+  private sleepTimer: number | undefined;
   onFirstAudio: (() => void) | null = null;
   onIdle: (() => void) | null = null;
   onCloudError: ((message: string) => void) | null = null;
@@ -126,6 +135,46 @@ export class Speaker {
     speechSynthesis.speak(u);
     const a = new Audio(SILENT_WAV);
     a.play().catch(() => {});
+    this.ctx ??= new AudioContext();
+    this.ctx.resume().catch(() => {});
+  }
+
+  /** Start waking the audio output (e.g. Bluetooth) ahead of speech. */
+  warmUp(): void {
+    clearTimeout(this.sleepTimer);
+    const ctx = this.ctx;
+    if (!ctx || this.hiss) return;
+    ctx.resume().catch(() => {});
+    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.value = HISS_GAIN;
+    src.connect(gain).connect(ctx.destination);
+    src.start();
+    this.hiss = { src, since: performance.now() };
+  }
+
+  /** Let the audio output sleep. Call before opening the mic. */
+  sleep(): void {
+    clearTimeout(this.sleepTimer);
+    this.hiss?.src.stop();
+    this.hiss = null;
+  }
+
+  private sleepSoon(): void {
+    clearTimeout(this.sleepTimer);
+    this.sleepTimer = window.setTimeout(() => this.sleep(), SLEEP_AFTER_IDLE_MS);
+  }
+
+  /** Resolves once the output has been awake for WAKE_LEAD_MS. */
+  private awake(): Promise<void> {
+    this.warmUp();
+    const wait = this.hiss ? this.hiss.since + WAKE_LEAD_MS - performance.now() : 0;
+    return wait > 0 ? new Promise((r) => setTimeout(r, wait)) : Promise.resolve();
   }
 
   get speaking(): boolean {
@@ -180,6 +229,7 @@ export class Speaker {
       .then(async () => {
         if (gen !== this.gen) return;
         const blob = clip ? await clip : null;
+        await this.awake();
         if (gen !== this.gen) return;
         if (blob) await this.playBlob(blob, gen);
         else await this.playPhone(tag, lang, text, rate, gen);
@@ -188,7 +238,10 @@ export class Speaker {
       .then(() => {
         if (gen !== this.gen) return;
         this.pending = Math.max(0, this.pending - 1);
-        if (this.pending === 0) this.onIdle?.();
+        if (this.pending === 0) {
+          this.sleepSoon();
+          this.onIdle?.();
+        }
       });
   }
 
@@ -268,5 +321,6 @@ export class Speaker {
     this.audio?.pause();
     this.audio = null;
     speechSynthesis.cancel();
+    this.sleepSoon(); // not at once: cancel is often followed by more speech
   }
 }

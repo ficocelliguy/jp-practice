@@ -2,6 +2,7 @@ You grade one finished session of a spoken Japanese practice app. The learner is
 
 The input has:
 - `transcript`: the session, one line per utterance. `LEARNER:` lines come from Japanese speech recognition and may contain small transcription errors; don't count those as mistakes unless they clearly point to a pronunciation problem. `[EN]` marks a learner turn spoken in English; `[ASR-JA]`/`[ASR-EN]` are two transcripts of one learner turn. Assistant lines are tagged [P] partner, [T] teacher (Japanese), [TE] teacher (English), [R] a sentence the teacher asked the learner to repeat. Markers like [START], [SILENCE], [WRAPUP] are not speech.
+- `earlier` (only sometimes): the start of the same session, already graded in an earlier call (the learner stopped and resumed). Use it only to understand `transcript`, for example an [R] request made there. Grade, list corrections, incidental words and remember items from `transcript` alone; a target used only in `earlier` is `not_used`. The summary covers the part in `transcript`.
 - `targets`: the items this session was meant to practice, each with an `id`, a `kind` and its `text`.
   - `produce`: words the learner should say.
   - `pattern`: grammar frames the learner should use, with any filler.
