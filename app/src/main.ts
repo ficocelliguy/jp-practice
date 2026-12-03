@@ -205,7 +205,7 @@ function setState(s: State) {
   state = s;
   statusEl.dataset.state = s;
   statusLabel.textContent =
-    { idle: "スタートを押してください", listening: listener.lang === "en-US" ? "Listening (English)…" : "聞いています…", thinking: "考え中…", speaking: "話しています", paused: "一時停止中" }[s];
+    { idle: "スタートを押してください", listening: listener.lang === "en-US" ? "Listening (English)…" : "聞いています…", thinking: "考え中…", speaking: "話しています · tap to reply", paused: "一時停止中" }[s];
   startBtn.textContent = s === "idle" ? "Start lesson" : s === "paused" ? "Resume" : "Stop";
   pauseBtn.hidden = s === "idle" || s === "paused";
   if (s !== "listening") micEl.textContent = "";
@@ -403,6 +403,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   };
 
   abortCtl = new AbortController();
+  const signal = abortCtl.signal;
   streaming = true;
   try {
     await streamTurn(
@@ -417,6 +418,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
           }
           return;
         }
+        if (signal.aborted) return; // interrupted: nothing more from this reply
         if (tag === "ERR") {
           failed = true;
           note(`Error: ${text}`);
@@ -464,7 +466,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
     if (!speaker.speaking) stop("おつかれさまでした！");
     return;
   }
-  if (!speaker.speaking && state !== "paused" && state !== "idle") listen();
+  if (!speaker.speaking && (state === "speaking" || state === "thinking")) listen();
 }
 
 // ---------- session control ----------
@@ -615,6 +617,18 @@ function stop(reason?: string) {
   if (reason) note(reason);
   void finishSession();
 }
+
+/** Tap the light while it's talking: cut the reply off and listen right away. A reply still arriving is
+ *  dropped from that point on (Claude sees the part that was shown, as if it had been interrupted). */
+function interrupt() {
+  if (state !== "speaking") return;
+  speaker.onIdle = null;
+  speaker.cancel();
+  abortCtl?.abort();
+  listen();
+}
+
+statusEl.addEventListener("click", interrupt);
 
 pauseBtn.addEventListener("click", hold);
 

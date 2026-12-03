@@ -43,7 +43,9 @@ main {
 }
 #status[data-state="listening"] .orb { background: var(--listening); animation: pulse 1.6s ease-in-out infinite; }
 #status[data-state="thinking"] .orb { background: var(--thinking); animation: pulse 0.8s ease-in-out infinite; }
+#status[data-state="speaking"] { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 #status[data-state="speaking"] .orb { background: var(--speaking); }
+#status[data-state="speaking"]:active .orb { transform: scale(0.92); }
 #status[data-state="paused"] .orb { background: #6b6f78; }
 @keyframes pulse { 50% { transform: scale(0.88); opacity: 0.75; } }
 @media (prefers-reduced-motion: reduce) { .orb { animation: none !important; } }
