@@ -1,8 +1,22 @@
 import Anthropic from "@anthropic-ai/sdk";
 import partnerPrompt from "../../prompts/partner.md";
 import annotatePrompt from "../../prompts/annotate.md";
+import workshopPrompt from "../../prompts/workshop.md";
 import { SCENES, isDay, lessonBlock, parsePlan, pickLesson } from "./lesson";
 import { handleSessionEnd } from "./review";
+import {
+  QUICKCHECK_RUNS,
+  handleExport,
+  handleHook,
+  handleImport,
+  handleQuickcheck,
+  handleQuickcheckResult,
+  handleQuiz,
+  handleQuizResult,
+  handleWordUpdate,
+  handleWords,
+  quickcheckStatus,
+} from "./words";
 
 interface Env {
   ANTHROPIC_API_KEY: string;
@@ -35,6 +49,8 @@ export default {
     if (url.pathname === "/api/ping") return json({ ok: true });
     if (url.pathname === "/api/turn" && req.method === "POST") return handleTurn(req, env);
     if (url.pathname === "/api/annotate" && req.method === "POST") return handleAnnotate(req, env);
+    if (url.pathname === "/api/translate" && req.method === "POST") return handleTranslate(req, env);
+    if (url.pathname === "/api/judge" && req.method === "POST") return handleJudge(req, env);
     if (url.pathname === "/api/transcribe" && req.method === "POST") return handleTranscribe(req, env);
     if (url.pathname === "/api/tts" && req.method === "POST") return handleTts(req, env);
     if (url.pathname === "/api/tts/voices") return handleVoices(env);
@@ -42,6 +58,15 @@ export default {
     if (url.pathname === "/api/lesson/plan" && req.method === "POST") return handlePlan(req, env);
     if (url.pathname === "/api/session/end" && req.method === "POST") return handleSessionEnd(req, env);
     if (url.pathname === "/api/feedback" && req.method === "POST") return handleFeedback(req, env);
+    if (url.pathname === "/api/words") return handleWords(env);
+    if (url.pathname === "/api/words/update" && req.method === "POST") return handleWordUpdate(req, env);
+    if (url.pathname === "/api/hook" && req.method === "POST") return handleHook(req, env);
+    if (url.pathname === "/api/quickcheck" && req.method === "POST") return handleQuickcheck(env);
+    if (url.pathname === "/api/quickcheck/result" && req.method === "POST") return handleQuickcheckResult(req, env);
+    if (url.pathname === "/api/quiz" && req.method === "POST") return handleQuiz(req, env);
+    if (url.pathname === "/api/quiz/result" && req.method === "POST") return handleQuizResult(req, env);
+    if (url.pathname === "/api/export") return handleExport(env);
+    if (url.pathname === "/api/import" && req.method === "POST") return handleImport(req, env);
     return json({ error: "not_found" }, 404);
   },
 } satisfies ExportedHandler<Env>;
@@ -100,7 +125,7 @@ async function handleTurn(req: Request, env: Env): Promise<Response> {
     max_tokens: MAX_TOKENS,
     // Fixed rules first and the session's Lesson block after, so the rules stay a stable cache prefix.
     system: [
-      { type: "text" as const, text: partnerPrompt, cache_control: { type: "ephemeral" as const } },
+      { type: "text" as const, text: plan.kind === "workshop" ? workshopPrompt : partnerPrompt, cache_control: { type: "ephemeral" as const } },
       { type: "text" as const, text: lessonBlock(plan), cache_control: { type: "ephemeral" as const } },
     ],
     messages: history,
@@ -189,18 +214,25 @@ async function handlePlan(req: Request, env: Env): Promise<Response> {
     title: s.title,
     title_en: s.title_en,
     role: s.partner.role,
+    gender: s.partner.gender ?? "",
     goal_en: s.goal_en,
     tierReached: byId.get(s.id)?.tier_reached ?? 0,
     runs: byId.get(s.id)?.runs ?? 0,
   }));
-  return json({ plan, scenes });
+  const qc = await quickcheckStatus(env.DB);
+  return json({ plan, scenes, quickcheck: { ...qc, maxRuns: QUICKCHECK_RUNS } });
 }
 
 // ---------- app feedback ----------
-const MAX_FEEDBACK_CHARS = 2000;
+const MAX_FEEDBACK_CHARS = 10_000; // pasted notes can be long
 const MAX_FEEDBACK_CONTEXT = 8;
 
-/** Saves feedback about the app to `requests`. Body: {text, sessionId?, sceneId?, context?: Turn[]}. */
+const MAX_FEEDBACK_LOG_CHARS = 300_000;
+
+/**
+ * Saves feedback about the app to `requests`. Body: {text, sessionId?, sceneId?, context?: Turn[], log?}.
+ * An attached app log (mic + latency diagnostics) is stored in context_json as {context, log}.
+ */
 async function handleFeedback(req: Request, env: Env): Promise<Response> {
   let body: { text?: unknown; sessionId?: unknown; sceneId?: unknown; context?: unknown };
   try {
@@ -209,16 +241,22 @@ async function handleFeedback(req: Request, env: Env): Promise<Response> {
     return json({ error: "bad_json" }, 400);
   }
   const text = typeof body.text === "string" ? body.text.trim() : "";
-  if (!text || text.length > MAX_FEEDBACK_CHARS) return json({ error: "bad_text" }, 400);
+  if (!text || text.length > MAX_FEEDBACK_CHARS) return json({ error: text ? "too_long" : "bad_text" }, 400);
   const str = (v: unknown, max: number) => (typeof v === "string" && v ? v.slice(0, max) : null);
   const context = (Array.isArray(body.context) ? body.context : [])
     .filter((t): t is Turn => (t?.role === "user" || t?.role === "assistant") && typeof t.content === "string")
     .slice(-MAX_FEEDBACK_CONTEXT)
     .map((t) => ({ role: t.role, content: t.content.slice(0, MAX_TURN_CHARS) }));
+  const log = (body as { log?: unknown }).log;
+  let contextJson = JSON.stringify(context);
+  if (log && typeof log === "object") {
+    contextJson = JSON.stringify({ context, log });
+    if (contextJson.length > MAX_FEEDBACK_LOG_CHARS) return json({ error: "log_too_big" }, 413);
+  }
   const row = await env.DB.prepare(
     "INSERT INTO requests (created, text, session_id, scene_id, context_json) VALUES (?1, ?2, ?3, ?4, ?5) RETURNING id",
   )
-    .bind(new Date().toISOString(), text, str(body.sessionId, 64), str(body.sceneId, 64), JSON.stringify(context))
+    .bind(new Date().toISOString(), text, str(body.sessionId, 64), str(body.sceneId, 64), contextJson)
     .first<{ id: number }>();
   return json({ id: row?.id });
 }
@@ -299,6 +337,76 @@ async function handleAnnotate(req: Request, env: Env): Promise<Response> {
   } catch (err) {
     const msg = err instanceof Anthropic.APIError ? `${err.status ?? ""} ${err.message}` : (err as Error)?.message ?? "error";
     return json({ error: msg.replace(/\s+/g, " ").slice(0, 300) }, 502);
+  }
+}
+
+const TRANSLATE_PROMPT = `Translate one line from a spoken Japanese lesson into natural English for a beginner learner.
+The line may be from a shop clerk, a teacher, the learner (speech recognition, possibly garbled or ungrammatical), or an app status message.
+Translate what it actually says, keeping its tone and politeness level; don't correct the Japanese or explain it.
+If it is garbled, give the most likely meaning and add "(unclear)".
+Reply with only the English translation.`;
+
+/** Body: {text}. Returns {en}: a whole-line English translation. */
+async function handleTranslate(req: Request, env: Env): Promise<Response> {
+  let body: { text?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const text = typeof body.text === "string" ? body.text.trim() : "";
+  if (!text || text.length > MAX_ANNOTATE_CHARS) return json({ error: "bad_text" }, 400);
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  try {
+    const msg = await client.messages.create({
+      model: MODELS.haiku,
+      max_tokens: 300,
+      system: TRANSLATE_PROMPT,
+      messages: [{ role: "user", content: text }],
+      thinking: { type: "disabled" },
+    });
+    const en = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim();
+    if (!en) return json({ error: "empty" }, 502);
+    return json({ en });
+  } catch (err) {
+    const msg = err instanceof Anthropic.APIError ? `${err.status ?? ""} ${err.message}` : (err as Error)?.message ?? "error";
+    return json({ error: msg.replace(/\s+/g, " ").slice(0, 300) }, 502);
+  }
+}
+
+/**
+ * Body: {word, reading, gloss, answer}. Returns {ok}: does the learner's English (from speech recognition)
+ * show they understood the Japanese word? Used for listening checks when the local gloss match fails.
+ */
+async function handleJudge(req: Request, env: Env): Promise<Response> {
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const s = (k: string, max: number) => (typeof body[k] === "string" ? (body[k] as string).trim().slice(0, max) : "");
+  const word = s("word", 40);
+  const answer = s("answer", 200);
+  if (!word || !answer) return json({ error: "bad_request" }, 400);
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  try {
+    const msg = await client.messages.create({
+      model: MODELS.haiku,
+      max_tokens: 5,
+      system:
+        "A Japanese learner heard a word and said what it means in English (via speech recognition, so expect small mishearings). " +
+        "Reply yes if their answer shows they understood the word: a synonym, a close or related sense, or the right idea in other words all count. " +
+        "Reply no if it is a different word's meaning or too vague to tell. Reply with only yes or no.",
+      messages: [{ role: "user", content: `Word: ${word} (${s("reading", 40)})
+Dictionary meanings: ${s("gloss", 300)}
+Their answer: ${answer}` }],
+      thinking: { type: "disabled" },
+    });
+    const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("").trim().toLowerCase();
+    return json({ ok: text.startsWith("yes") });
+  } catch (err) {
+    return json({ error: String((err as Error)?.message ?? err).slice(0, 300) }, 502);
   }
 }
 

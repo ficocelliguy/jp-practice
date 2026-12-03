@@ -11,21 +11,25 @@
   </head>
   <body>
     <main>
-      <header class="topbar">
-        <button id="open-settings" type="button" aria-label="Settings" aria-haspopup="dialog">⚙︎</button>
-      </header>
+      <div class="dock">
+        <header class="topbar">
+          <button id="open-words" type="button" aria-haspopup="dialog">My words</button>
+          <button id="open-settings" type="button" aria-label="Settings" aria-haspopup="dialog">⚙︎</button>
+        </header>
 
-      <section id="status" data-state="idle" aria-live="polite">
-        <div class="orb" aria-hidden="true"></div>
-        <div id="status-label">スタートを押してください</div>
-        <div id="live" lang="ja"></div>
-        <div id="mic" class="muted" aria-hidden="true"></div>
-      </section>
+        <section id="status" data-state="idle" aria-live="polite">
+          <div class="orb" aria-hidden="true"></div>
+          <div id="status-label">スタートを押してください</div>
+        <div id="drill-count" hidden></div>
+          <div id="live" lang="ja"></div>
+          <div id="mic" class="muted" aria-hidden="true"></div>
+        </section>
 
-      <div class="controls">
-        <button id="start" type="button">Start lesson</button>
-        <button id="feedback" type="button" hidden>Feedback</button>
-        <button id="stop" type="button" hidden>Stop</button>
+        <div class="controls">
+          <button id="start" type="button">Start lesson</button>
+          <button id="feedback" type="button" hidden>Feedback</button>
+          <button id="stop" type="button" hidden>Stop</button>
+        </div>
       </div>
       <div id="latency" class="muted">stop talking → voice: –</div>
 
@@ -33,6 +37,7 @@
         <div class="lesson-head"><span id="lesson-title" lang="ja"></span><span id="lesson-tier" class="tier-chip"></span></div>
         <div id="lesson-sub" class="muted"></div>
         <div id="lesson-review" class="muted"></div>
+        <div id="lesson-qc" class="muted" hidden></div>
         <details id="lesson-change">
           <summary>Change lesson</summary>
           <label>Scene <select id="scene-select"></select></label>
@@ -82,7 +87,8 @@
           </label>
           <div class="engine-cloud">
             <p id="cloud-status" class="muted"></p>
-            <label>Clerk voice <select name="cloudPartner"></select></label>
+            <label>Partner voice (female) <select name="cloudPartner"></select></label>
+            <label>Partner voice (male) <select name="cloudPartnerMale"></select></label>
             <label>Teacher voice <select name="cloudTeacher"></select></label>
             <label>Teacher English voice <select name="cloudEnglish"></select></label>
           </div>
@@ -94,10 +100,40 @@
           <label class="row"><input name="audioOnly" type="checkbox" /> Audio-only (hide transcript)</label>
           <label class="row"><input name="furigana" type="checkbox" /> Furigana over kanji</label>
           <label class="row"
+            ><input name="quickCheck" type="checkbox" /> Quick-check warm-up before lessons (English word → you say it in Japanese; finds words you already know; first ~20 sessions)</label
+          >
+          <label class="row"
+            ><input name="endQuiz" type="checkbox" /> Short vocab quiz after a lesson that had no warm-up (about 5 words you found hardest)</label
+          >
+          <label class="row"
+            ><input name="continuousMic" type="checkbox" /> Keep the mic open between phrases (fewer mic beeps and less chopping; turn off if the mic misbehaves)</label
+          >
+          <label class="row"
             ><input name="dualAsr" type="checkbox" /> Also transcribe in English when I say 英語 / English (records the turn's audio; stops the mic hearing you in Brave on Android)</label
           >
           <button id="test-voices" type="button">Test voices</button>
         </form>
+
+      <details id="send-feedback">
+        <summary>Send feedback</summary>
+        <p class="muted">Type or paste a note for Claude Code. Attach the log when something went wrong with the mic or timing.</p>
+        <textarea id="feedback-text" rows="5" placeholder="What happened, or what you'd like changed"></textarea>
+        <label class="row"><input id="feedback-log" type="checkbox" checked /> Attach app log (mic + latency, no passcode)</label>
+        <button id="send-feedback-btn" type="button">Send</button>
+        <p id="feedback-status" class="muted"></p>
+      </details>
+
+      <details>
+        <summary>Backup</summary>
+        <p class="muted">
+          Everything you've built up (words, sessions, scene progress, feedback) as one JSON file, plus these settings
+          (not the passcode). Importing replaces what's on the server with the file.
+        </p>
+        <button id="export-data" type="button">Export</button>
+        <button id="import-data" type="button">Import…</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden />
+        <p id="backup-status" class="muted"></p>
+      </details>
 
       <details>
         <summary>Phase 0 measurements</summary>
@@ -130,6 +166,22 @@
           are generated by Claude and may contain mistakes.
         </p>
       </details>
+    </dialog>
+    <dialog id="words" aria-label="My words">
+      <header class="dialog-head">
+        <h2>My words</h2>
+        <button id="close-words" class="icon-btn" type="button" aria-label="Close">✕</button>
+      </header>
+      <div class="word-filters">
+        <button type="button" data-filter="struggling" data-label="Struggling">Struggling</button>
+        <button type="button" data-filter="learning" data-label="Learning">Learning</button>
+        <button type="button" data-filter="confident" data-label="Confident">Confident</button>
+        <button type="button" data-filter="forms" data-label="Forms">Forms</button>
+        <button type="button" data-filter="all" data-label="All">All</button>
+      </div>
+      <input id="words-search" type="search" placeholder="Search words, readings, meanings" autocomplete="off" />
+      <p id="words-status" class="muted"></p>
+      <div id="words-list"></div>
     </dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>

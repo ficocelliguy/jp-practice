@@ -57,6 +57,8 @@ export interface VoiceChoice {
   partner: string; // phone: voiceURI ("" = default); cloud: Google voice name
   teacher: string;
   english: string;
+  /** cloud only: the partner's voice in scenes with a male partner (falls back to `partner`) */
+  partnerMale?: string;
 }
 
 export function loadVoices(): Promise<SpeechSynthesisVoice[]> {
@@ -85,13 +87,15 @@ export async function loadCloudVoices(passcode: string): Promise<{ ja: CloudVoic
   }
 }
 
-/** Default picks: a female clerk, a male teacher, and an English voice matching the teacher. */
-export function defaultCloudChoice(v: { ja: CloudVoice[]; en: CloudVoice[] }): VoiceChoice {
-  const best = (list: CloudVoice[], gender: string, not?: string) =>
-    list.find((x) => x.gender === gender && x.name !== not)?.name ?? list.find((x) => x.name !== not)?.name ?? "";
+/** Default picks: a female partner, a male teacher, a second male voice for male partners, and an English
+ *  voice matching the teacher. */
+export function defaultCloudChoice(v: { ja: CloudVoice[]; en: CloudVoice[] }): Required<VoiceChoice> {
+  const best = (list: CloudVoice[], gender: string, ...not: string[]) =>
+    list.find((x) => x.gender === gender && !not.includes(x.name))?.name ?? list.find((x) => !not.includes(x.name))?.name ?? "";
   const partner = best(v.ja, "FEMALE");
   const teacher = best(v.ja, "MALE", partner);
-  return { partner, teacher, english: best(v.en, "MALE") };
+  const partnerMale = best(v.ja, "MALE", partner, teacher);
+  return { partner, teacher, partnerMale, english: best(v.en, "MALE") };
 }
 
 // A Bluetooth link sleeps when idle and clips the first syllables while it wakes (longer after the mic
@@ -119,6 +123,8 @@ export class Speaker {
   rate = 1;
   engine: Engine = "cloud";
   cloudChoice: VoiceChoice = { partner: "", teacher: "", english: "" };
+  /** The current scene's partner ("male" picks cloudChoice.partnerMale, or a lower pitch on the phone voice). */
+  partnerGender = "";
   passcode = "";
   cloudChars = 0; // characters sent to Google this page load
 
@@ -222,7 +228,7 @@ export class Speaker {
   private enqueue(tag: Tag, lang: Lang, text: string, rate: number): void {
     const gen = this.gen;
     // Start fetching cloud audio now, so later sentences are ready by the time earlier ones finish.
-    const cloudVoice = lang === "en" ? this.cloudChoice.english : tag === "P" ? this.cloudChoice.partner : this.cloudChoice.teacher;
+    const cloudVoice = lang === "en" ? this.cloudChoice.english : tag === "P" ? this.partnerCloudVoice : this.cloudChoice.teacher;
     const clip = this.usingCloud && cloudVoice ? this.fetchClip(text, cloudVoice, rate) : null;
     this.pending++;
     this.chain = this.chain
@@ -243,6 +249,10 @@ export class Speaker {
           this.onIdle?.();
         }
       });
+  }
+
+  private get partnerCloudVoice(): string {
+    return (this.partnerGender === "male" && this.cloudChoice.partnerMale) || this.cloudChoice.partner;
   }
 
   private fetchClip(text: string, voice: string, rate: number): Promise<Blob | null> {
@@ -306,7 +316,7 @@ export class Speaker {
       if (voice) u.voice = voice;
       u.rate = rate;
       // A different pitch keeps partner and teacher distinguishable with Android's single ja voice.
-      u.pitch = tag === "P" ? 1 : 0.85;
+      u.pitch = tag !== "P" ? 0.85 : this.partnerGender === "male" ? 0.7 : 1;
       u.onstart = () => this.firstAudio(gen);
       u.onend = () => resolve();
       u.onerror = () => resolve();

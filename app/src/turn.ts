@@ -3,13 +3,15 @@
 
 import type { Tag } from "./tts";
 
-export type LineTag = Tag | "META" | "ERR" | "END";
+export type LineTag = Tag | "META" | "ERR" | "END" | "HOOK" | "CHAT";
 export interface Message {
   role: "user" | "assistant";
   content: string;
 }
 
-const TAG_RE = /^\[(P|T|TE|R|META|ERR|END)\]\s*/;
+const TAG_RE = /^\[(P|T|TE|R|META|ERR|END|HOOK|CHAT)\]\s*/;
+/** Lines that are data, not speech: never split at sentence ends. */
+const WHOLE_LINE = /^\[(META|ERR|HOOK)\]/;
 const SENTENCE_END = /[。！？!?]/;
 
 export class LineParser {
@@ -34,10 +36,12 @@ export class LineParser {
         this.buf = this.buf.slice(nl + 1);
         continue;
       }
-      // Don't split before the tag is known, or inside META/ERR lines.
+      // Don't split before the tag is known, or inside META/ERR/HOOK lines.
       const headComplete = !this.buf.startsWith("[") || this.buf.includes("]");
       const m = headComplete ? this.buf.search(SENTENCE_END) : -1;
-      if (m >= 0 && !/^\[(META|ERR)\]/.test(this.buf) && this.tag !== "META" && this.tag !== "ERR") {
+      // The line's own tag if it has one, else the tag carried over from the previous piece.
+      const tag = TAG_RE.exec(this.buf)?.[1] ?? (this.buf.startsWith("[") ? null : this.tag);
+      if (m >= 0 && tag && !WHOLE_LINE.test(`[${tag}]`)) {
         this.piece(this.buf.slice(0, m + 1));
         this.buf = this.buf.slice(m + 1);
         continue;
@@ -56,7 +60,7 @@ export class LineParser {
     if (m) {
       this.tag = m[1] as LineTag;
       text = text.slice(m[0].length).trim();
-      if (this.tag === "END") return this.emit("END", "");
+      if (this.tag === "END" || this.tag === "CHAT") return this.emit(this.tag, "");
     }
     // Skip fragments with nothing speakable (e.g. a lone 」 left after a sentence split).
     if (text && /[\p{L}\p{N}]/u.test(text)) this.emit(this.tag, text);

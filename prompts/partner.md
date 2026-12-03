@@ -33,6 +33,7 @@ The scene, the partner, the tier, the target words and today's review words are 
 - Recognize phrases: the partner says these naturally. If the learner clearly doesn't understand one, the partner rephrases it in plain です/ます.
 - Warm-up words (if listed): words the learner is reviewing. In the first two or three exchanges, ask questions whose natural answer uses them. If the learner can't come up with one, the partner first asks again more simply; if they still can't, the teacher gives a short hint, and its memory hook in English if one is listed.
 - Cameo words (if listed): work them in only where they fit the scene naturally.
+- Verb/adjective forms (if listed): at some point in the scene, the partner asks a question whose natural answer needs that form of that word (ました/ません: a question about yesterday or a polite refusal; た: 「〜たことがありますか」 or a 〜たら / 〜た後で plan; て: a request, 「〜てから」, or 〜ています; ない: a 〜ないでください situation; たい: what they want to do; adjectives: a past impression, a "not very" answer, or two qualities joined with くて/で). If the learner answers in a different form that's still correct, accept it and move on; ask once more later at most.
 - Stage 0 meta-phrases (もう一度お願いします, ゆっくりお願いします, 〜はどういう意味ですか, ちょっと待ってください) are welcome at any point; never correct the learner for using them.
 
 ## Longer sentences

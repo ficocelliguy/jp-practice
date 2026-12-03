@@ -59,9 +59,22 @@ const out = {
 writeFileSync("curriculum/scenes.json", JSON.stringify(out, null, 1) + "\n");
 console.log(`curriculum/scenes.json: ${scenes.length} scenes, ${patterns.length} patterns`);
 
-// word → [dictionary id, reading, gloss, starter hook], so words picked up mid-session share the dictionary's
-// item ids (and hooks) instead of becoming duplicates.
+// word → [dictionary id, reading, gloss, starter hook, conjugation class, pri, jlpt, English loan (0-2), origin], so words picked up
+// mid-session share the dictionary's item ids (and hooks) instead of becoming duplicates. The conjugation
+// class ("v" verb, "i" い-adjective, "na" な-adjective, "" other) decides which form families get tracked
+// (CURRICULUM.md §5); pri and jlpt order the quick-check warm-up (§5a); English loanwords start more familiar.
+// Entries keep core.json's order.
+const conjClass = (pos = []) =>
+  pos.some((p) => /^(v1|v5|vk|vs-i|vs-s|vz)/.test(p))
+    ? "v"
+    : pos.some((p) => p === "adj-i" || p === "adj-ix")
+      ? "i"
+      : pos[0] === "adj-na"
+        ? "na"
+        : "";
 const index = {};
-for (const w of vocab) if (!index[w.word]) index[w.word] = [w.id, w.reading, w.gloss, w.hook ?? ""];
+for (const w of vocab) {
+  if (!index[w.word]) index[w.word] = [w.id, w.reading, w.gloss, w.hook ?? "", conjClass(w.pos), w.pri ?? 3, w.jlpt ?? 0, w.loan ?? 0, w.origin ?? ""];
+}
 writeFileSync("curriculum/vocab-index.json", JSON.stringify(index) + "\n");
 console.log(`curriculum/vocab-index.json: ${Object.keys(index).length} words`);

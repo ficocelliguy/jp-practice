@@ -326,9 +326,16 @@ Cloudflare Access, deploy.
 review words as warm-up and cameos), end-of-session grading (`/api/session/end`, `prompts/review.md`; one Haiku
 call per session instead of per-turn events), Leitner scheduling in D1 (`items`, `item_events`, `sessions`,
 `scene_progress`), wrap-up card, scene/tier menu, 次 = next scene, spoken app feedback (say フィードバック or tap
-Feedback; saved to `requests` with the scene and last turns; `npm run feedback` lists open ones). *Still to do:*
-My words screen, export/import, workshops (§3b of CURRICULUM.md), quick-check warm-up, verb-form tracking, partner voice by
-scene gender. Original scope: Data pipeline, tap-lookup + kanji parts, D1 persistence, Leitner picker,
+Feedback; saved to `requests` with the scene and last turns; `npm run feedback` lists open ones). *2b built:* My
+words screen (struggling / learning / confident / forms, last slip, mark hard or known, your own hooks; ★ Mark as hard
+in the tap-lookup), Backup export/import (all learning tables as one JSON file, import is all-or-nothing), word
+workshops (CURRICULUM.md §3b: `prompts/workshop.md`, picked when the hard pile passes 8, a word fails two sessions
+running, or about one in four; `[HOOK]` lines save hooks to D1, `[CHAT]` marks the mini-chat that counts for grading),
+quick-check warm-up (§5a: in-app, no model call; instant → box 5, hesitant → box 3; first 10 runs), verb/adjective
+form tracking (items `f:<word id>#<form>`, graded per family, weak/new forms drawn out in scenes), partner voice by
+scene gender (second Google partner voice), familiarity scores (0–100 per word from the transcript: uses with no
+correction ↑, corrected on it or asked about it ↓, heard and answered sensibly small ↑, answered off-base ↓; under 35
+= hard; CURRICULUM.md §5), and an end-of-lesson quiz when the lesson had no warm-up. Original scope: Data pipeline, tap-lookup + kanji parts, D1 persistence, Leitner picker,
 wrap-up screen, export/import, "note to teacher", ~30 scenarios.
 
 **Phase 3 — Polish.** Audio-only car mode, streak/stats view, any §12 upgrades.

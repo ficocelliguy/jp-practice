@@ -1,5 +1,5 @@
-// Lesson plan (scene, tier, review words) from the Worker, the lesson card above the transcript, and the
-// wrap-up card shown after a session is graded.
+// Lesson plan (scene or word workshop, tier, review words, verb forms) from the Worker, the lesson card above
+// the transcript, and the wrap-up card shown after a session is graded.
 
 export interface PlanItem {
   id: string;
@@ -7,14 +7,30 @@ export interface PlanItem {
   reading: string;
   gloss: string;
   hook: string;
+  why?: string;
+}
+export interface FormTarget {
+  id: string;
+  word: string;
+  reading: string;
+  form: string;
 }
 export interface LessonPlan {
-  sceneId: string;
+  kind: "scene" | "workshop";
+  sceneId: string; // "workshop" for a word workshop
   tier: 1 | 2 | 3;
   twist: number;
   warmup: PlanItem[];
   cameos: PlanItem[];
+  forms: FormTarget[];
+  words: PlanItem[];
   reason: string;
+}
+export const WORKSHOP = "workshop";
+export interface QuickcheckStatus {
+  runs: number;
+  remaining: number;
+  maxRuns: number;
 }
 export interface SceneInfo {
   id: string;
@@ -23,6 +39,7 @@ export interface SceneInfo {
   title: string;
   title_en: string;
   role: string;
+  gender: string;
   goal_en: string;
   tierReached: number;
   runs: number;
@@ -35,8 +52,12 @@ interface Move {
   from: number | null;
   to: number;
   hard: boolean;
+  famFrom: number | null;
+  famTo: number;
+  usage?: { uses: number; slips: number; asks: number; heard: number; missed: number };
 }
 export interface SessionResult {
+  kind?: "scene" | "workshop";
   sceneId: string;
   tier: number;
   tierPassed: boolean;
@@ -54,11 +75,11 @@ export function localDay(d = new Date()): string {
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
 }
 
-async function post<T>(path: string, passcode: string, body: unknown): Promise<T> {
+export async function post<T>(path: string, passcode: string, body?: unknown): Promise<T> {
   const res = await fetch(path, {
-    method: "POST",
+    method: body === undefined ? "GET" : "POST",
     headers: { "content-type": "application/json", "x-passcode": passcode },
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(res.status === 401 ? "wrong passcode" : data.error ?? `HTTP ${res.status}`);
@@ -66,15 +87,35 @@ async function post<T>(path: string, passcode: string, body: unknown): Promise<T
 }
 
 export const fetchPlan = (passcode: string, opts: { sceneId?: string; tier?: number; exclude?: string } = {}) =>
-  post<{ plan: LessonPlan; scenes: SceneInfo[] }>("/api/lesson/plan", passcode, { today: localDay(), ...opts });
+  post<{ plan: LessonPlan; scenes: SceneInfo[]; quickcheck?: QuickcheckStatus }>("/api/lesson/plan", passcode, { today: localDay(), ...opts });
 
 export const endSession = (passcode: string, body: unknown) =>
   post<SessionResult | { skipped: string }>("/api/session/end", passcode, body);
 
 export const sendFeedback = (
   passcode: string,
-  body: { text: string; sessionId?: string; sceneId?: string; context: { role: string; content: string }[] },
+  body: { text: string; sessionId?: string; sceneId?: string; context: { role: string; content: string }[]; log?: object },
 ) => post<{ id: number }>("/api/feedback", passcode, body);
+
+/** A [HOOK] line from a workshop: `word | learner | the hook`. */
+export const saveHook = (passcode: string, body: { word: string; id?: string; hook: string; source: string }) =>
+  post<{ id: string; word: string; hook: string }>("/api/hook", passcode, { ...body, today: localDay() });
+
+// ---------- verb/adjective forms ----------
+const FORM_SHORT: Record<string, string> = {
+  masu: "ます",
+  masen: "ません",
+  mashita: "ました",
+  te: "て",
+  nai: "ない",
+  ta: "た",
+  tai: "たい",
+  neg: "negative",
+  past: "past",
+};
+export const formName = (form: string) => FORM_SHORT[form] ?? form;
+/** 'f:食べる|たべる#te' → "て"; other ids → "". */
+export const formOfId = (id: string) => (/^f:.+#(\w+)$/.exec(id)?.[1] ?? "");
 
 // ---------- lesson card ----------
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -93,12 +134,22 @@ export class LessonCard {
 
   render(plan: LessonPlan, scenes: SceneInfo[], picked: boolean) {
     const s = scenes.find((x) => x.id === plan.sceneId);
+    const workshop = plan.kind === "workshop";
     $("lesson").hidden = false;
-    $("lesson-title").textContent = s?.title ?? plan.sceneId;
-    $("lesson-tier").textContent = `Tier ${plan.tier} · ${TIER_NAME[plan.tier]}`;
-    $("lesson-sub").textContent = s ? `${s.type === "chat" ? "Chat" : "Scene"}: ${s.title_en}. ${s.goal_en}` : "";
+    $("lesson-title").textContent = workshop ? "言葉の練習" : s?.title ?? plan.sceneId;
+    $("lesson-tier").textContent = workshop ? "Workshop" : `Tier ${plan.tier} · ${TIER_NAME[plan.tier]}`;
+    $("lesson-tier").hidden = false;
+    $("lesson-sub").textContent = workshop
+      ? `Word workshop: ${plan.words.map((w) => w.word).join("、")}. Uses, memory hooks, then a short chat.`
+      : s
+        ? `${s.type === "chat" ? "Chat" : "Scene"}: ${s.title_en}. ${s.goal_en}`
+        : "";
     const review = [...plan.warmup, ...plan.cameos];
-    $("lesson-review").textContent = [plan.reason, review.length ? `Review: ${review.map((w) => w.word).join("、")}` : ""]
+    $("lesson-review").textContent = [
+      plan.reason,
+      review.length ? `Review: ${review.map((w) => w.word).join("、")}` : "",
+      plan.forms.length ? `Forms: ${plan.forms.map((f) => `${f.word}·${formName(f.form)}`).join("、")}` : "",
+    ]
       .filter(Boolean)
       .join(" ");
 
@@ -110,6 +161,7 @@ export class LessonCard {
     for (const x of scenes) (groups.get(x.stage) ?? groups.set(x.stage, []).get(x.stage)!).push(x);
     this.sceneSel.replaceChildren(
       new Option("Auto (recommended)", ""),
+      new Option("📝 Word workshop (no roleplay)", WORKSHOP),
       ...[...groups].map(([stage, list]) => {
         const g = document.createElement("optgroup");
         g.label = `Stage ${stage}`;
@@ -118,11 +170,19 @@ export class LessonCard {
       }),
     );
     if (picked) this.sceneSel.value = plan.sceneId;
+    this.tierSel.disabled = this.sceneSel.disabled || workshop;
   }
 
   setEnabled(on: boolean) {
     this.sceneSel.disabled = !on;
-    this.tierSel.disabled = !on;
+    this.tierSel.disabled = !on || this.sceneSel.value === WORKSHOP;
+  }
+
+  /** The quick-check line above "Change lesson" (empty hides it). */
+  setQuickcheck(text: string) {
+    const el = $("lesson-qc");
+    el.textContent = text;
+    el.hidden = !text;
   }
 }
 
@@ -144,21 +204,38 @@ const OUTCOME_EN: Record<string, string> = {
   asked: "asked about it",
   avoided: "went around it",
   misunderstood: "didn't catch it",
+  heard: "understood it when you heard it",
+  missed_hearing: "lost the thread when you heard it",
 };
+/** "used 2× · corrected 1× · heard 3×" from the transcript counts. */
+function usageText(u: Move["usage"]): string {
+  if (!u) return "";
+  const parts = [
+    u.uses && `used ${u.uses}×`,
+    u.slips && `corrected ${u.slips}×`,
+    u.asks && `asked ${u.asks}×`,
+    u.heard && `understood ${u.heard}×`,
+    u.missed && `missed ${u.missed}×`,
+  ].filter(Boolean);
+  return parts.join(" · ");
+}
 const GOOD = new Set(["confident", "understood"]);
 
-export function renderWrapup(r: SessionResult, scenes: SceneInfo[]): HTMLElement {
+export function renderWrapup(r: SessionResult, scenes: SceneInfo[], hooks: { word: string; hook: string }[] = []): HTMLElement {
   const card = el("section", "wrapup");
   const scene = scenes.find((s) => s.id === r.sceneId);
-  card.append(el("h3", "", `おつかれさまでした: ${scene?.title ?? r.sceneId}`));
+  const workshop = r.kind === "workshop" || r.sceneId === WORKSHOP;
+  card.append(el("h3", "", `おつかれさまでした: ${workshop ? "言葉の練習" : scene?.title ?? r.sceneId}`));
   card.append(
-    el(
-      "p",
-      r.tierPassed ? "tier ok" : "tier",
-      r.tierPassed
-        ? `Tier ${r.tier} passed (${r.produceUsed}/${r.produceTotal} words used).${r.tier < 3 ? ` Next time: tier ${r.tier + 1}.` : ""}`
-        : `Tier ${r.tier} not passed yet: ${r.produceUsed}/${r.produceTotal} words used (need 80%, and at most one big correction).`,
-    ),
+    workshop
+      ? el("p", "tier", `${r.produceUsed}/${r.produceTotal} workshop words came up.`)
+      : el(
+          "p",
+          r.tierPassed ? "tier ok" : "tier",
+          r.tierPassed
+            ? `Tier ${r.tier} passed (${r.produceUsed}/${r.produceTotal} words used).${r.tier < 3 ? ` Next time: tier ${r.tier + 1}.` : ""}`
+            : `Tier ${r.tier} not passed yet: ${r.produceUsed}/${r.produceTotal} words used (need 80%, and at most one big correction).`,
+        ),
   );
   if (r.summary_en) card.append(el("p", "", r.summary_en));
 
@@ -189,25 +266,42 @@ export function renderWrapup(r: SessionResult, scenes: SceneInfo[]): HTMLElement
     card.append(ul);
   }
 
-  const words = r.moves.filter((m) => m.kind !== "pattern");
-  const up = words.filter((m) => GOOD.has(m.outcome));
-  const down = words.filter((m) => !GOOD.has(m.outcome));
+  if (hooks.length) {
+    card.append(el("h4", "", "Your memory hooks"));
+    const ul = el("ul");
+    for (const h of hooks) {
+      const li = el("li");
+      const w = el("span", "ja", h.word);
+      w.lang = "ja";
+      li.append(w, ` ${h.hook}`);
+      ul.append(li);
+    }
+    card.append(ul);
+  }
+
+  const words = r.moves.filter((m) => m.kind !== "pattern" && m.kind !== "form");
+  // Grouped by which way familiarity moved, so the counts behind it decide, not only the grader's one word.
+  const up = words.filter((m) => m.famTo > (m.famFrom ?? 40) || (m.famFrom == null && GOOD.has(m.outcome)));
+  const down = words.filter((m) => !up.includes(m));
   const list = (title: string, ms: Move[]) => {
     if (!ms.length) return;
     card.append(el("h4", "", title));
     const ul = el("ul", "moves");
     for (const m of ms) {
       const li = el("li");
-      const w = el("span", "ja", m.text);
+      const w = el("span", "ja", m.kind === "form" ? `${m.text}·${formName(formOfId(m.id))}` : m.text);
       w.lang = "ja";
-      const box = m.from == null ? `new → box ${m.to}` : `box ${m.from} → ${m.to}`;
-      li.append(w, el("span", "muted", ` ${OUTCOME_EN[m.outcome] ?? m.outcome} · ${box}${m.hard ? " · hard" : ""}`));
+      const fam = m.famFrom == null ? `familiarity ${m.famTo}` : `familiarity ${m.famFrom} → ${m.famTo}`;
+      const counts = usageText(m.usage);
+      li.append(w, el("span", "muted", ` ${counts || (OUTCOME_EN[m.outcome] ?? m.outcome)} · ${fam}${m.hard ? " · hard" : ""}`));
       ul.append(li);
     }
     card.append(ul);
   };
   list("Practice these", down);
   list("You've got these", up);
+  const forms = r.moves.filter((m) => m.kind === "form");
+  list("Verb and adjective forms", forms);
   const patterns = r.moves.filter((m) => m.kind === "pattern" && GOOD.has(m.outcome));
   if (patterns.length) card.append(el("p", "muted", `Patterns used well: ${patterns.map((p) => p.text).join(" · ")}`));
   return card;

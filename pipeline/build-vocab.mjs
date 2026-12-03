@@ -121,6 +121,98 @@ function jlptOf(it, e) {
   return levels.length ? Math.max(...levels) : (jlpt.get(it.word) ?? undefined);
 }
 
+/**
+ * English loanword, i.e. one an English speaker can often guess? 2 = an English loan (カード, ホテル) or one from
+ * another language that's spelled nearly the same in English (コーヒー koffie/coffee, ピアノ, レストラン);
+ * 1 = an abbreviation or Japan-made English (コンビニ, パソコン, サラリーマン): English-based but harder to guess;
+ * 0 = from another language and not English-looking (パン pão, アルバイト Arbeit), a native word usually written in
+ * kana (ゴミ, ラーメン), or a sound word (ペラペラ). JMdict leaves English unmarked, so an all-katakana word with no
+ * other source counts as English. Only the first sense (the meaning we teach) is looked at.
+ */
+const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// Katakana → rough romaji, to find which English gloss word a loan came from (カード → kaado ≈ card).
+const KANA_ROMA = Object.fromEntries(
+  ("ア a イ i ウ u エ e オ o カ ka キ ki ク ku ケ ke コ ko ガ ga ギ gi グ gu ゲ ge ゴ go サ sa シ shi ス su セ se ソ so " +
+    "ザ za ジ ji ズ zu ゼ ze ゾ zo タ ta チ chi ツ tsu テ te ト to ダ da ヂ ji ヅ zu デ de ド do ナ na ニ ni ヌ nu ネ ne ノ no " +
+    "ハ ha ヒ hi フ fu ヘ he ホ ho バ ba ビ bi ブ bu ベ be ボ bo パ pa ピ pi プ pu ペ pe ポ po マ ma ミ mi ム mu メ me モ mo " +
+    "ヤ ya ユ yu ヨ yo ラ ra リ ri ル ru レ re ロ ro ワ wa ヲ o ン n ヴ vu ァ a ィ i ゥ u ェ e ォ o ャ ya ュ yu ョ yo")
+    .split(" ")
+    .reduce((acc, x, i, a) => (i % 2 ? acc : [...acc, [x, a[i + 1]]]), []),
+);
+function romaji(kata) {
+  let out = "";
+  for (const ch of kata) {
+    if (ch === "ッ") out += "_"; // doubles the next consonant
+    else if (ch === "ー") out += out.slice(-1);
+    else if ("ャュョ".includes(ch)) out = out.replace(/i$/, "") + KANA_ROMA[ch];
+    else if ("ァィゥェォ".includes(ch)) out = out.replace(/[aiueo]$/, "") + KANA_ROMA[ch];
+    else out += KANA_ROMA[ch] ?? "";
+    out = out.replace(/_([a-z])/, "$1$1");
+  }
+  return out.replace(/_/g, "");
+}
+/** The English word a katakana loan most likely came from: the gloss phrase spelled closest to its sound. */
+function englishSource(kata, sense, abbr) {
+  const r = romaji(kata);
+  let best = null;
+  for (const g of sense.gloss) {
+    const phrase = plain(g.text).replace(/\(.*?\)/g, "").trim();
+    for (const cand of [phrase, ...(phrase.match(/[a-z]+/g) ?? [])]) {
+      const c = cand.replace(/[^a-z]/g, "");
+      if (c.length < 2) continue;
+      const d = editDistance(r, c) / Math.max(r.length, c.length);
+      if (!best || d < best.d) best = { d, text: cand };
+    }
+  }
+  if (best && best.d <= 0.55 && !abbr) return best.text;
+  // Sound didn't settle it (カード kaado/card, abbreviations like コンビニ): the first gloss is nearly always the
+  // English it came from.
+  return plain(sense.gloss[0]?.text ?? "").replace(/\(.*?\)/g, "").trim();
+}
+
+/**
+ * Where a katakana word came from, for the tap-a-word sheet: "lang|source word|w" (w = made in Japan from
+ * that language, e.g. サラリーマン). English loans aren't marked in JMdict, so they're inferred and their source
+ * word guessed from the glosses. Null for native kana words and sound words.
+ */
+function originOf(word, e) {
+  if (!/^[ァ-ヶー・]+$/.test(word) || !e) return null;
+  const sense = e.sense[0];
+  const misc = new Set(sense.misc ?? []);
+  const sources = sense.languageSource ?? [];
+  if (misc.has("on-mim") || (!sources.length && misc.has("uk"))) return null;
+  const src = sources[0] ?? { lang: "eng" };
+  const text = sources.map((l) => l.text).filter(Boolean).join(" + ") || (src.lang === "eng" ? englishSource(word, sense, misc.has("abbr")) : "");
+  return `${src.lang}|${text}|${sources.some((l) => l.wasei) ? "w" : ""}${misc.has("abbr") ? "a" : ""}`;
+}
+
+function loanOf(word, e) {
+  if (!/^[ァ-ヶー・]+$/.test(word) || !e) return 0;
+  const sense = e.sense[0];
+  const misc = new Set(sense.misc ?? []);
+  if (misc.has("on-mim") || misc.has("uk")) return 0;
+  const sources = sense.languageSource ?? [];
+  const foreign = sources.filter((l) => l.lang && l.lang !== "eng");
+  if (foreign.length) {
+    // Spelled almost like an English gloss word (allowing ~40% edits): recognizable anyway.
+    const glossWords = sense.gloss.flatMap((g) => plain(g.text).match(/[a-z]+/g) ?? []);
+    const looksEnglish = foreign.some((l) =>
+      (plain(l.text ?? "").match(/[a-z]+/g) ?? []).some((src) =>
+        glossWords.some((g) => g.length >= 3 && editDistance(src, g) <= Math.floor(Math.max(src.length, g.length) * 0.4)),
+      ),
+    );
+    if (!looksEnglish) return 0;
+  }
+  return misc.has("abbr") || sources.some((l) => l.wasei) ? 1 : 2;
+}
+
 const out = [];
 const report = { missing: [], ambiguous: [], dupes: [] };
 const seen = new Map();
@@ -146,6 +238,8 @@ for (const it of items) {
     pos: sense?.partOfSpeech,
     jlpt: jlptOf(it, e),
     common: e ? [...e.kanji, ...e.kana].some((k) => k.common) : undefined,
+    loan: loanOf(it.word, e) || undefined,
+    origin: originOf(it.word, e) ?? undefined,
     jmdict: e?.id,
   });
 }
@@ -161,6 +255,20 @@ writeFileSync(
     0,
   ).replace(/\},\{/g, "},\n{"),
 );
+
+// Loanword origins for every common katakana word, so tapping any of them in a transcript shows where it came
+// from (app/src/lookup.ts loads this on first use).
+const loans = {};
+for (const e of dict) {
+  for (const k of e.kana) {
+    if (!k.common || loans[k.text] || e.kanji.some((j) => j.common)) continue;
+    const o = originOf(k.text, e);
+    if (o) loans[k.text] = o;
+  }
+}
+for (const w of out) if (w.origin) loans[w.word] = w.origin;
+writeFileSync("app/src/data/loans.json", JSON.stringify(loans) + "\n");
+console.log(`app/src/data/loans.json: ${Object.keys(loans).length} loanwords`);
 
 const count = (f) => out.filter(f).length;
 console.log(`${out.length} items from ${files.length} files → ${OUT}`);

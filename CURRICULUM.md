@@ -313,6 +313,32 @@ events per item. Each one moves the item's strength up or down:
 "Confident" means unprompted and first try. Getting there with help counts, but only a little, so a word
 doesn't graduate just because the teacher fed it to you.
 
+### Familiarity (what's easy, what's hard)
+
+Every tracked item has a **familiarity** score, 0–100, read off the conversation itself after each lesson
+(`worker/src/familiarity.ts`), so finding easy and hard words doesn't depend on a separate judgment:
+
+| What happened in the transcript | Effect |
+|---|---|
+| You said it and the reply didn't correct it (a fix to something else in the sentence still counts) | ↑ (+6 each) |
+| You were corrected on it: the fix supplies or replaces that word | ↓ (−10 each) |
+| You asked what it means or how to say it (「〜は何ですか」, "how do I say…") | ↓ (−12 each) |
+| You heard it (partner/teacher line) and answered sensibly | small ↑ (+3 each) |
+| You heard it and answered off-base or didn't follow (わからない, もう一度, an answer to a different question) | ↓ (−8 each) |
+| End-of-lesson quiz / quick check: instant / slow / miss | ↑ / small ↑ / ↓ |
+
+The grader's one-per-session outcome for target words adds on top. Its own job here is only to report what a
+script can't see: which corrections were made and which answers were off-base. Per session the change is capped
+at −35/+25. New words start at 40; English loanwords start higher, at 60 for plain loans you can often guess (ホテル, カード) and 50 for shortened or Japan-made ones (コンビニ, サラリーマン). Loans from other languages (パン, アルバイト) start at 40 unless they look like the English word too (コーヒー). Tapping a katakana word in the transcript shows its origin language and source word (🌐 From Portuguese: pão). **Under 35 = hard** (half-length intervals, picked for workshops and quizzes),
+**75+ = known**. Any tracked word counts when it comes up, not just the session's targets. The counts are kept per
+word (uses, slips, asks, heard, missed, quiz right/wrong) and shown in My words.
+
+### End-of-lesson quiz
+
+If the lesson didn't start with the quick-check warm-up, ending it politely (終わり) grades the session first,
+then runs a ~5-word rapid quiz (English → you say the Japanese) on the session's least familiar words, topped up
+with due words. Answers move familiarity and the box. Stop skips it; it can be turned off in Settings.
+
 ### Scheduling
 
 Each item has a **box** (0–6) and a **due date**, Leitner-style:
@@ -439,12 +465,12 @@ take about 5 months and everything takes about a year. Pri 1–2 words are *prod
 ### Words you already know
 
 Teaching a couple hundred known words would waste sessions, so known words get filtered out early:
-- **Quick-check warm-up (first ~2 weeks):** 2–3 minutes at the start of each session. The teacher says an
-  English word, you say the Japanese, rapid-fire, about 25 words a session in priority order.
+- **Quick-check warm-up (first ~4 weeks):** 1–2 minutes at the start of each session. The teacher says an
+  English word, you say the Japanese, rapid-fire, about 12 words a session in priority order.
   - Instant and correct → box 5 (back in two weeks, just to confirm).
   - Hesitant, or right after a hint → box 3.
   - Miss → stays new, introduced normally.
-  Ten sessions cover the ~250 most likely known words.
+  Twenty sessions cover the ~240 most likely known words.
 - **Placement scenes** (§7a) catch the rest: any target used confidently on first sight skips ahead.
 - **Manual:** the My words screen (§5) lets you mark whole groups as known ("I know all the days of the week").
 - Known words still get occasional cameos, so a wrong "known" mark gets caught and fixed by the normal

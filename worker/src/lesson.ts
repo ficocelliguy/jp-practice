@@ -1,8 +1,10 @@
-// Lesson plans: which scene, tier, twist and review words a session uses (CURRICULUM.md §4, §5, §7), and the
-// Lesson block that goes into the system prompt after the fixed rules (§8).
+// Lesson plans: which scene, tier, twist and review words a session uses (CURRICULUM.md §4, §5, §7), or a word
+// workshop (§3b), and the Lesson block that goes into the system prompt after the fixed rules (§8).
 
 import curriculum from "../../curriculum/scenes.json";
 import tiersPrompt from "../../prompts/tiers.md";
+import kanjiData from "../../app/src/data/kanji.json";
+import { VOCAB, classOf, formLabel, formTarget, formsFor, pickForms, type FormKey, type FormTarget } from "./forms";
 
 export interface Scene {
   id: string;
@@ -35,6 +37,8 @@ export const SCENES = curriculum.scenes as Scene[];
 export const PATTERNS = curriculum.patterns as Record<string, Pattern>;
 const sceneById = new Map(SCENES.map((s) => [s.id, s]));
 export const getScene = (id: string) => sceneById.get(id);
+/** sceneId of a word workshop: there's no scene, the teacher leads (CURRICULUM.md §3b). */
+export const WORKSHOP = "workshop";
 
 /** "## 1" … "## 3" sections of prompts/tiers.md. */
 const TIER_TEXT: Record<number, string> = {};
@@ -50,42 +54,86 @@ export interface PlanItem {
   reading: string;
   gloss: string;
   hook: string;
+  /** workshop words: why it was picked */
+  why?: string;
 }
 export interface LessonPlan {
-  sceneId: string;
+  kind: "scene" | "workshop";
+  sceneId: string; // WORKSHOP for workshops
   tier: Tier;
   twist: number; // index into scene.twists, -1 = none
   warmup: PlanItem[];
   cameos: PlanItem[];
+  /** verb/adjective forms to draw out (CURRICULUM.md §3a) */
+  forms: FormTarget[];
+  /** workshop words (3–5) */
+  words: PlanItem[];
   reason: string; // why the picker chose this, shown in the app
 }
 
 // ---------- validation of a plan sent back by the app with each turn ----------
 const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n) : "");
-function parseItems(raw: unknown): PlanItem[] {
+function parseItems(raw: unknown, max = 6): PlanItem[] {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 6).map((i) => ({
-    id: clip(i?.id, 80),
-    word: clip(i?.word, 40),
-    reading: clip(i?.reading, 40),
-    gloss: clip(i?.gloss, 80),
-    hook: clip(i?.hook, 200),
-  })).filter((i) => i.word);
+  return raw
+    .slice(0, max)
+    .map((i) => ({
+      id: clip(i?.id, 80),
+      word: clip(i?.word, 40),
+      reading: clip(i?.reading, 40),
+      gloss: clip(i?.gloss, 80),
+      hook: clip(i?.hook, 200),
+      ...(i?.why ? { why: clip(i.why, 80) } : {}),
+    }))
+    .filter((i) => i.word);
+}
+function parseForms(raw: unknown): FormTarget[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .slice(0, 4)
+    .map((f) => (typeof f?.word === "string" && typeof f?.form === "string" ? formTarget(f.word, f.form as FormKey) : null))
+    .filter((f): f is FormTarget => f !== null);
 }
 export function parsePlan(raw: unknown): LessonPlan | null {
   const r = raw as Partial<LessonPlan> | null;
-  const scene = r && typeof r.sceneId === "string" ? getScene(r.sceneId) : undefined;
-  if (!r || !scene) return null;
+  if (!r) return null;
+  if (r.kind === "workshop" || r.sceneId === WORKSHOP) {
+    const words = parseItems(r.words, 5);
+    if (!words.length) return null;
+    return { kind: "workshop", sceneId: WORKSHOP, tier: 2, twist: -1, warmup: [], cameos: [], forms: parseForms(r.forms), words, reason: clip(r.reason, 200) };
+  }
+  const scene = typeof r.sceneId === "string" ? getScene(r.sceneId) : undefined;
+  if (!scene) return null;
   const tier = ([1, 2, 3] as const).find((t) => t === r.tier) ?? 2;
   const twist = Number.isInteger(r.twist) && r.twist! >= 0 && r.twist! < scene.twists.length ? r.twist! : -1;
-  return { sceneId: scene.id, tier, twist, warmup: parseItems(r.warmup), cameos: parseItems(r.cameos), reason: clip(r.reason, 200) };
+  return {
+    kind: "scene",
+    sceneId: scene.id,
+    tier,
+    twist,
+    warmup: parseItems(r.warmup),
+    cameos: parseItems(r.cameos),
+    forms: parseForms(r.forms),
+    words: [],
+    reason: clip(r.reason, 200),
+  };
 }
 
 // ---------- the Lesson block ----------
 const fmtItem = (i: PlanItem) =>
   `${i.word}${i.reading && i.reading !== i.word ? ` (${i.reading})` : ""} = ${i.gloss}${i.hook ? `; memory hook: ${i.hook}` : ""}`;
 
+function formLines(forms: FormTarget[]): string[] {
+  if (!forms.length) return [];
+  return [
+    "",
+    "Verb/adjective forms to draw out (ask questions whose natural answer needs this form of the word; never name the form or turn it into a drill):",
+    ...forms.map((f) => `- ${f.word}: ${formLabel(f.word, f.form)}`),
+  ];
+}
+
 export function lessonBlock(plan: LessonPlan): string {
+  if (plan.kind === "workshop") return workshopBlock(plan);
   const s = getScene(plan.sceneId)!;
   const lines = [
     "## Lesson",
@@ -108,8 +156,53 @@ export function lessonBlock(plan: LessonPlan): string {
   }
   lines.push("", "Produce words (the learner should say these):", ...s.produce.map((w) => `- ${fmtItem({ ...w, hook: "" })}`));
   lines.push("", "Recognize phrases (the partner says these; the learner only needs to understand):", ...s.recognize.map((r) => `- ${r}`));
+  lines.push(...formLines(plan.forms));
   if (plan.warmup.length) lines.push("", "Warm-up words (review; bring these back first):", ...plan.warmup.map((w) => `- ${fmtItem(w)}`));
   if (plan.cameos.length) lines.push("", "Cameo words (review; only if natural):", ...plan.cameos.map((w) => `- ${fmtItem({ ...w, hook: "" })}`));
+  return lines.join("\n");
+}
+
+// ---------- kanji pieces for workshops ("Pieces" activity, from the app's KANJIDIC2/KRADFILE/KanjiVG subset) ----------
+type TreeNode = string | [string, ...TreeNode[]];
+interface KanjiEntry {
+  m: string[];
+  c?: string[];
+  t?: TreeNode[];
+}
+const KANJI = kanjiData as unknown as {
+  kanji: Record<string, KanjiEntry>;
+  parts: Record<string, { g: string; m: string }>;
+  glyphs?: Record<string, string>;
+};
+const partMeaning = new Map<string, string>();
+for (const p of Object.values(KANJI.parts)) partMeaning.set(p.g, p.m);
+for (const [g, m] of Object.entries(KANJI.glyphs ?? {})) partMeaning.set(g, m);
+
+/** 休 (rest) = 亻 person + 木 tree. Empty when the kanji has no useful split. */
+export function kanjiPieces(word: string): string[] {
+  const out: string[] = [];
+  for (const ch of new Set([...word].filter((c) => /\p{Script=Han}/u.test(c)))) {
+    const k = KANJI.kanji[ch];
+    if (!k) continue;
+    const pieces = (k.t?.map((n) => (Array.isArray(n) ? n[0] : n)) ?? k.c ?? []).filter((p) => p !== ch);
+    if (pieces.length < 2 || pieces.length > 4) continue;
+    const named = pieces.map((p) => `${p} ${(KANJI.kanji[p]?.m[0] ?? partMeaning.get(p) ?? "").split(";")[0]}`.trim());
+    out.push(`${ch} (${k.m[0]}) = ${named.join(" + ")}`);
+  }
+  return out;
+}
+
+function workshopBlock(plan: LessonPlan): string {
+  const lines = ["## Workshop", "Today's words:"];
+  for (const w of plan.words) {
+    lines.push(`- ${w.word}${w.reading && w.reading !== w.word ? ` (${w.reading})` : ""} = ${w.gloss}${w.why ? ` [${w.why}]` : ""}`);
+    lines.push(`  Memory hook: ${w.hook || "none yet (make one together)"}`);
+    const pieces = kanjiPieces(w.word);
+    if (pieces.length) lines.push(`  Kanji pieces: ${pieces.join("; ")}`);
+    const cls = classOf(w.word);
+    if (cls) lines.push(`  ${cls === "v" ? "Verb" : "Adjective"}: good for the form ladder (${formsFor(cls).map((f) => formLabel(w.word, f).split(" ")[0]).join(", ")}).`);
+  }
+  lines.push(...formLines(plan.forms));
   return lines.join("\n");
 }
 
@@ -141,9 +234,15 @@ interface ItemRow {
   due: string;
   hard: number;
 }
+const toItem = (r: ItemRow): PlanItem => ({ id: r.id, word: r.text, reading: r.reading, gloss: r.gloss, hook: r.hook });
 
 /** Default tier for a scene never run before: stage-1 scenes double as placement (§7a), so they start at 2. */
 const firstTier = (s: Scene): Tier => (s.stage <= 1 ? 2 : 1);
+
+/** Outcomes that mean the learner didn't have the word. */
+export const FAIL_EVENTS = ["corrected_significant", "failed_repeat", "asked", "misunderstood"];
+const HARD_PILE = 8; // more hard words than this → a workshop moves up (§7)
+const WORKSHOP_SIZE = 4;
 
 export async function pickLesson(
   db: D1Database,
@@ -155,9 +254,32 @@ export async function pickLesson(
       r,
     ]),
   );
-  const recent = (
-    await db.prepare("SELECT scene_id FROM sessions ORDER BY ended DESC LIMIT 3").all<{ scene_id: string }>()
-  ).results.map((r) => getScene(r.scene_id));
+  const recentRows = (
+    await db.prepare("SELECT id, scene_id FROM sessions ORDER BY ended DESC LIMIT 3").all<{ id: string; scene_id: string }>()
+  ).results;
+  const recent = recentRows.map((r) => ({ id: r.scene_id, type: r.scene_id === WORKSHOP ? "workshop" : getScene(r.scene_id)?.type }));
+
+  // ---- workshop? (asked for, or §7's rules: big hard pile, a word failed twice running, or ~1 in 4) ----
+  if (opts.sceneId === WORKSHOP) {
+    const w = await workshopPlan(db, opts.today, "Your choice.");
+    if (w) return w;
+  } else if (!opts.sceneId && opts.exclude !== WORKSHOP && recent[0] && recent[0].type !== "workshop") {
+    const hardCount = (await db.prepare("SELECT COUNT(*) AS n FROM items WHERE hard = 1 AND kind != 'form'").first<{ n: number }>())?.n ?? 0;
+    const repeated = recentRows.length >= 2 ? await failedTwice(db, recentRows[0].id, recentRows[1].id) : [];
+    const total = (await db.prepare("SELECT COUNT(*) AS n FROM sessions").first<{ n: number }>())?.n ?? 0;
+    const reason =
+      hardCount > HARD_PILE
+        ? `Word workshop: ${hardCount} words are marked hard.`
+        : repeated.length
+          ? `Word workshop: ${repeated.slice(0, 2).join("、")} tripped you up two sessions running.`
+          : total >= 3 && recent.length >= 3 && recent.every((r) => r.type !== "workshop")
+            ? "Word workshop (about one session in four)."
+            : "";
+    if (reason) {
+      const w = await workshopPlan(db, opts.today, reason, repeated);
+      if (w) return w;
+    }
+  }
 
   let scene: Scene | undefined;
   let tier: Tier | undefined;
@@ -171,7 +293,8 @@ export async function pickLesson(
     const unrun = candidates.filter((s) => !progress.get(s.id)?.runs);
     // The stage you're on = the lowest stage that still has unrun roleplay scenes.
     const stage = Math.min(...unrun.filter((s) => s.type === "scene").map((s) => s.stage), 9);
-    const lastWasNew = recent[0] && progress.get(recent[0].id)?.runs === 1;
+    const lastScene = recent.find((r) => r.type !== "workshop");
+    const lastWasNew = lastScene && progress.get(lastScene.id)?.runs === 1;
     // Replay: run before, not yet tier 3, not run today.
     const replay = candidates
       .filter((s) => {
@@ -180,7 +303,7 @@ export async function pickLesson(
       })
       .sort((a, b) => (progress.get(a.id)!.last_run ?? "").localeCompare(progress.get(b.id)!.last_run ?? ""))[0];
     // Small talk is woven in: a chat when the last two sessions were both roleplay scenes.
-    const chatDue = recent.length >= 2 && recent.slice(0, 2).every((s) => s?.type === "scene");
+    const chatDue = recent.length >= 2 && recent.slice(0, 2).every((s) => s.type === "scene");
     const nextChat = unrun.find((s) => s.type === "chat" && s.stage <= Math.max(stage, 1));
     const nextScene = unrun.find((s) => s.type === "scene");
     if (lastWasNew && replay) {
@@ -206,18 +329,92 @@ export async function pickLesson(
   const due = (
     await db
       .prepare(
-        "SELECT id, text, reading, gloss, hook, due, hard FROM items WHERE kind IN ('produce', 'incidental') AND due <= ?1 ORDER BY hard DESC, due ASC, box ASC LIMIT 20",
+        "SELECT id, text, reading, gloss, hook, due, hard FROM items WHERE kind IN ('produce', 'incidental') AND due <= ?1 ORDER BY hard DESC, familiarity ASC, due ASC LIMIT 20",
       )
       .bind(opts.today)
       .all<ItemRow>()
   ).results.filter((r) => !own.has(r.id));
-  const toItem = (r: ItemRow): PlanItem => ({ id: r.id, word: r.text, reading: r.reading, gloss: r.gloss, hook: r.hook });
+  // Forms: weak/due ones first, then a new form of one of this scene's verbs or adjectives.
+  const forms = await pickForms(db, opts.today, scene.produce.map((w) => w.word), tier === 1 ? 1 : 2);
   return {
+    kind: "scene",
     sceneId: scene.id,
     tier,
     twist,
     warmup: due.slice(0, 3).map(toItem),
     cameos: due.slice(3, 7).map(toItem),
+    forms,
+    words: [],
     reason,
   };
+}
+
+/** Words that came out badly in both of the last two sessions. */
+async function failedTwice(db: D1Database, a: string, b: string): Promise<string[]> {
+  const rows = (
+    await db
+      .prepare(
+        `SELECT e.item_id AS id, i.text AS text FROM item_events e JOIN items i ON i.id = e.item_id
+         WHERE e.session_id IN (?1, ?2) AND e.event IN (${FAIL_EVENTS.map((e) => `'${e}'`).join(",")}) AND i.kind != 'form'
+         GROUP BY e.item_id HAVING COUNT(DISTINCT e.session_id) = 2`,
+      )
+      .bind(a, b)
+      .all<{ id: string; text: string }>()
+  ).results;
+  return rows.map((r) => r.text);
+}
+
+/**
+ * Workshop words (§3b): hard words first (ones that failed twice running before the rest), then verbs and
+ * adjectives from the next scenes you haven't run, then the most useful verbs/adjectives not met yet.
+ * Null when there aren't at least 3 words to work on.
+ */
+async function workshopPlan(db: D1Database, today: string, reason: string, repeated: string[] = []): Promise<LessonPlan | null> {
+  const words: PlanItem[] = [];
+  const have = new Set<string>();
+  const add = (i: PlanItem) => {
+    if (words.length >= WORKSHOP_SIZE || have.has(i.id) || have.has(i.word)) return;
+    have.add(i.id);
+    have.add(i.word);
+    words.push(i);
+  };
+  const hard = (
+    await db
+      .prepare(
+        "SELECT id, text, reading, gloss, hook, due, hard FROM items WHERE hard = 1 AND kind IN ('produce', 'incidental') ORDER BY familiarity ASC, due ASC LIMIT 12",
+      )
+      .all<ItemRow>()
+  ).results;
+  hard.sort((x, y) => Number(repeated.includes(y.text)) - Number(repeated.includes(x.text)));
+  for (const r of hard.slice(0, 3)) add({ ...toItem(r), why: repeated.includes(r.text) ? "missed two sessions running" : "marked hard" });
+
+  // Not met yet: anything without an item row.
+  const tracked = new Set(
+    (await db.prepare("SELECT id FROM items WHERE kind != 'form'").all<{ id: string }>()).results.map((r) => r.id),
+  );
+  const progress = new Set(
+    (await db.prepare("SELECT scene_id FROM scene_progress WHERE runs > 0").all<{ scene_id: string }>()).results.map((r) => r.scene_id),
+  );
+  const fresh = (word: string, why: string): PlanItem | null => {
+    const e = VOCAB[word];
+    if (!e || tracked.has(e[0]) || !e[4]) return null;
+    return { id: e[0], word, reading: e[1], gloss: e[2].split(";")[0], hook: e[3], why };
+  };
+  for (const s of SCENES.filter((s) => !progress.has(s.id)).slice(0, 4)) {
+    for (const w of s.produce) {
+      const i = fresh(w.word, `coming up in ${s.title}`);
+      if (i) add(i);
+    }
+  }
+  if (words.length < WORKSHOP_SIZE) {
+    for (const [word, e] of Object.entries(VOCAB)) {
+      if (words.length >= WORKSHOP_SIZE) break;
+      if (e[5] !== 1) continue;
+      const i = fresh(word, "useful verb/adjective");
+      if (i) add(i);
+    }
+  }
+  if (words.length < 3) return null;
+  const forms = await pickForms(db, today, words.map((w) => w.word), 2);
+  return { kind: "workshop", sceneId: WORKSHOP, tier: 2, twist: -1, warmup: [], cameos: [], forms, words, reason };
 }

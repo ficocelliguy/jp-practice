@@ -121,6 +121,18 @@ export function renderTokens(el: HTMLElement, text: string, tokens: Token[]) {
 }
 
 // ---------- annotate API ----------
+/** Natural English for one whole Japanese line. */
+export async function translate(text: string, passcode: string): Promise<string> {
+  const res = await fetch("/api/translate", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-passcode": passcode },
+    body: JSON.stringify({ text: text.slice(0, 300) }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { en?: string; error?: string };
+  if (!res.ok || !data.en) throw new Error(data.error ?? `HTTP ${res.status}`);
+  return data.en;
+}
+
 
 export async function annotate(lines: string[], passcode: string): Promise<Token[][]> {
   const res = await fetch("/api/annotate", {
@@ -140,6 +152,34 @@ function loadKanji(): Promise<KanjiData> {
   kanjiData ??= import("./data/kanji.json").then((m) => (m.default ?? m) as unknown as KanjiData);
   kanjiData.catch(() => (kanjiData = null)); // allow a retry after a network failure
   return kanjiData;
+}
+
+// ---------- loanword origins ----------
+
+/** katakana word → "lang|source word|flags" (w = made in Japan, a = shortened), from JMdict (pipeline/build-vocab.mjs). */
+let loanData: Promise<Record<string, string>> | null = null;
+function loadLoans(): Promise<Record<string, string>> {
+  loanData ??= import("./data/loans.json").then((m) => (m.default ?? m) as unknown as Record<string, string>);
+  loanData.catch(() => (loanData = null));
+  return loanData;
+}
+const LANG_EN: Record<string, string> = {
+  eng: "English", por: "Portuguese", dut: "Dutch", ger: "German", fre: "French", ita: "Italian", spa: "Spanish",
+  rus: "Russian", chi: "Chinese", kor: "Korean", lat: "Latin", grc: "Ancient Greek", gre: "Greek", ara: "Arabic",
+  per: "Persian", san: "Sanskrit", hin: "Hindi", tha: "Thai", vie: "Vietnamese", ind: "Indonesian", may: "Malay",
+  tgl: "Tagalog", fil: "Filipino", haw: "Hawaiian", ain: "Ainu", swe: "Swedish", nor: "Norwegian", dan: "Danish",
+  fin: "Finnish", pol: "Polish", cze: "Czech", hun: "Hungarian", tur: "Turkish", heb: "Hebrew", yid: "Yiddish",
+  epo: "Esperanto", ukr: "Ukrainian", mon: "Mongolian", tib: "Tibetan", afr: "Afrikaans",
+};
+/** "From English: card", "Japan-made English (salary + man)", "From Portuguese: pão". Null for non-loans. */
+export async function loanOrigin(word: string): Promise<string | null> {
+  if (!/^[ァ-ヶー・]+$/.test(word)) return null;
+  const entry = (await loadLoans().catch(() => ({}) as Record<string, string>))[word];
+  if (!entry) return null;
+  const [lang, text, flags] = entry.split("|");
+  const name = LANG_EN[lang] ?? lang;
+  const how = flags.includes("w") ? `Japan-made ${name}` : flags.includes("a") ? `Shortened from ${name}` : `From ${name}`;
+  return text ? `${how}: ${text}` : how;
 }
 
 /** The classical (Kangxi) radical for a number: the Kangxi Radicals block is in radical order. */
@@ -167,6 +207,8 @@ function partsByGlyph(data: KanjiData): Map<string, string> {
 export interface SheetHooks {
   /** Speaks Japanese text, or returns false when it can't right now (e.g. mid-lesson, mic open). */
   speak(text: string): boolean;
+  /** Mark a word hard in My words (added to the review pool if it isn't tracked yet). Resolves to a status line. */
+  markHard?(word: { word: string; reading: string; gloss: string }): Promise<string>;
 }
 
 export class LookupSheet {
@@ -267,6 +309,9 @@ export class LookupSheet {
     const parts: HTMLElement[] = [head];
     if (t.r) parts.push(this.el("div", "lookup-reading", t.r));
     if (t.g) parts.push(this.el("div", "lookup-gloss", t.g));
+    const origin = this.el("div", "lookup-origin");
+    parts.push(origin);
+    void loanOrigin(t.b || t.s).then((o) => o && (origin.textContent = `🌐 ${o}`));
     if (t.b && t.b !== t.s) {
       const base = this.el("div", "lookup-base");
       base.append("Dictionary form: ");
@@ -281,6 +326,20 @@ export class LookupSheet {
       if (!this.hooks.speak(t.s)) speak.textContent = "🔊 (pause the lesson to play)";
     });
     parts.push(speak);
+    const markHard = this.hooks.markHard;
+    if (markHard && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(t.s) && t.g) {
+      const mark = this.el("button", "lookup-speak", "★ Mark as hard");
+      mark.type = "button";
+      mark.addEventListener("click", async () => {
+        mark.disabled = true;
+        // The dictionary form is what gets tracked; its reading isn't known here unless the surface is it.
+        const word = t.b || t.s;
+        mark.textContent = await markHard({ word, reading: t.b && t.b !== t.s ? "" : t.r, gloss: t.g }).catch(
+          (e: Error) => `Couldn't save: ${e.message}`,
+        );
+      });
+      parts.push(mark);
+    }
     this.body.replaceChildren(...parts);
 
     // Kanji chips: from the word and its dictionary form, labelled once the data is in.

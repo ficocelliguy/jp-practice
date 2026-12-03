@@ -6,8 +6,34 @@ import { Listener, sttSupported, type SttError } from "./stt";
 import { Speaker, defaultCloudChoice, loadCloudVoices, loadVoices, type CloudVoice, type Engine, type Tag } from "./tts";
 import { Recorder, toWav16k } from "./recorder";
 import { streamTurn, type LineTag, type Message, type TurnTimings } from "./turn";
-import { LookupSheet, annotate, renderPlain, renderTokens, type Token } from "./lookup";
-import { LessonCard, endSession, fetchPlan, localDay, renderWrapup, sendFeedback, type LessonPlan, type SceneInfo } from "./lesson";
+import { LookupSheet, annotate, translate, renderPlain, renderTokens, type Token } from "./lookup";
+import {
+  LessonCard,
+  endSession,
+  fetchPlan,
+  localDay,
+  renderWrapup,
+  saveHook,
+  sendFeedback,
+  type LessonPlan,
+  type QuickcheckStatus,
+  type SceneInfo,
+} from "./lesson";
+import {
+  ANSWER_TIMEOUT_MS,
+  DONT_KNOW,
+  INSTANT_MS,
+  QuickCheck,
+  SKIP_ALL,
+  fetchQuickcheck,
+  fetchQuiz,
+  judgeMeaning,
+  matches,
+  matchesMeaning,
+  sendQuickcheck,
+  sendQuiz,
+} from "./quickcheck";
+import { WordsDialog, updateWord } from "./words";
 
 // ---------- settings ----------
 interface Settings {
@@ -17,6 +43,7 @@ interface Settings {
   rate: number;
   ttsEngine: Engine;
   cloudPartner: string;
+  cloudPartnerMale: string;
   cloudTeacher: string;
   cloudEnglish: string;
   partnerVoice: string;
@@ -25,6 +52,9 @@ interface Settings {
   audioOnly: boolean;
   dualAsr: boolean;
   furigana: boolean;
+  quickCheck: boolean;
+  endQuiz: boolean;
+  continuousMic: boolean;
 }
 const DEFAULTS: Settings = {
   passcode: "",
@@ -33,6 +63,7 @@ const DEFAULTS: Settings = {
   rate: 1,
   ttsEngine: "cloud",
   cloudPartner: "",
+  cloudPartnerMale: "",
   cloudTeacher: "",
   cloudEnglish: "",
   partnerVoice: "",
@@ -41,6 +72,9 @@ const DEFAULTS: Settings = {
   audioOnly: false,
   dualAsr: false, // a second mic stream can starve Chrome's recognizer on Android (seen on the Pixel)
   furigana: true,
+  quickCheck: true,
+  endQuiz: true,
+  continuousMic: true,
 };
 const settings: Settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") };
 const saveSettings = () => localStorage.setItem("settings", JSON.stringify(settings));
@@ -57,6 +91,7 @@ const statusEl = $("status");
 const statusLabel = $("status-label");
 const liveEl = $("live");
 const micEl = $("mic");
+const drillCountEl = $("drill-count");
 const startBtn = $<HTMLButtonElement>("start");
 const stopBtn = $<HTMLButtonElement>("stop");
 const feedbackBtn = $<HTMLButtonElement>("feedback");
@@ -74,6 +109,7 @@ let utterance = "";
 let lastSpeechAt = 0;
 let listenStartedAt = 0;
 let nudged = false;
+let firstSpeechAt = 0; // first recognized text since listen() (quick-check timing)
 let patienceTimer: number | undefined;
 let restartTimes: number[] = [];
 let abortCtl: AbortController | null = null;
@@ -84,7 +120,8 @@ let plan: LessonPlan | null = null;
 let planPicked = false; // chosen in the menu rather than by the picker
 let scenes: SceneInfo[] = [];
 // gradedUpTo: history before this index is already graded and saved (Stop, then Resume).
-let session: { id: string; started: string; plan: LessonPlan; gradedUpTo: number } | null = null;
+let session: { id: string; started: string; plan: LessonPlan; gradedUpTo: number; hooks: { word: string; hook: string }[] } | null = null;
+let quickcheck: QuickcheckStatus | null = null;
 // Set by the Stop button: the stopped session can still be resumed until a new lesson starts.
 let resumable = false;
 // Set while the next English turn is app feedback; thenPause returns to paused once it's saved.
@@ -122,7 +159,12 @@ function applyVoiceSettings() {
   speaker.passcode = settings.passcode;
   speaker.engine = settings.ttsEngine;
   speaker.choice = { partner: settings.partnerVoice, teacher: settings.teacherVoice, english: settings.englishVoice };
-  speaker.cloudChoice = { partner: settings.cloudPartner, teacher: settings.cloudTeacher, english: settings.cloudEnglish };
+  speaker.cloudChoice = {
+    partner: settings.cloudPartner,
+    partnerMale: settings.cloudPartnerMale,
+    teacher: settings.cloudTeacher,
+    english: settings.cloudEnglish,
+  };
   document.body.dataset.engine = settings.ttsEngine;
 }
 applyVoiceSettings();
@@ -147,10 +189,102 @@ window.setInterval(() => {
   }
 }, 3000);
 
+/** Wait after the recognizer ends with text before submitting; 0 when no patience window is running. */
+let patienceWait = 0;
+/** Extra allowance while the next recognizer is still opening the mic (it re-arms on "audio"). */
+const RESTART_GRACE_MS = 1500;
+function armPatience(ms: number) {
+  clearTimeout(patienceTimer);
+  patienceTimer = window.setTimeout(() => {
+    patienceWait = 0;
+    if (state === "listening") submitUtterance();
+  }, ms);
+}
+function disarmPatience() {
+  patienceWait = 0;
+  clearTimeout(patienceTimer);
+}
+
+// Mic log: one entry per recognizer, to see why the mic keeps closing and reopening. ms are from its start.
+interface MicCycle {
+  at: string; // wall-clock time it started
+  sinceListen: number; // ms from the start of this listening turn
+  state: string;
+  continuous?: boolean;
+  audio?: number;
+  sound?: number;
+  speech?: number;
+  firstText?: number;
+  text?: string; // what it heard (final or committed interim)
+  error?: string;
+  end?: number; // ms it lived; missing = the app aborted it
+}
+const micLog: MicCycle[] = JSON.parse(localStorage.getItem("micLog") ?? "[]");
+let cycle: { c: MicCycle; t0: number } | null = null;
+let lastEnd = "";
+function cycleMark(key: "audio" | "sound" | "speech" | "firstText") {
+  if (cycle && cycle.c[key] === undefined) cycle.c[key] = Math.round(performance.now() - cycle.t0);
+}
+function cycleEnd() {
+  if (!cycle) return;
+  const c = cycle.c;
+  c.end = Math.round(performance.now() - cycle.t0);
+  lastEnd = `last mic ${(c.end / 1000).toFixed(1)} s${c.error ? `, ${c.error}` : ""}${c.speech === undefined ? ", no speech" : ""}`;
+  cycle = null;
+}
+function cycleStart() {
+  cycle = {
+    c: { at: new Date().toISOString().slice(11, 23), sinceListen: Math.round(performance.now() - listenStartedAt), state, continuous: listener.continuous },
+    t0: performance.now(),
+  };
+  micLog.push(cycle.c);
+  if (micLog.length > 80) micLog.splice(0, micLog.length - 80);
+}
+window.setInterval(() => localStorage.setItem("micLog", JSON.stringify(micLog)), 5000);
+
+/** What to do about a quiet turn (answer timeout, nudge, pause), or null to keep listening. */
+function silenceAction(): (() => void) | null {
+  const quietFor = performance.now() - listenStartedAt;
+  if (drill && !feedback) return quietFor > ANSWER_TIMEOUT_MS ? () => drillAnswer("") : null;
+  if (feedback) return quietFor > NUDGE_AFTER_MS ? () => finishFeedback("No feedback heard. Back to the lesson.") : null;
+  if (quietFor > PAUSE_AFTER_MS) return () => pause("聞こえなかったので一時停止しました");
+  if (quietFor > NUDGE_AFTER_MS && !nudged) {
+    return () => {
+      nudged = true;
+      sendTurn("[SILENCE]", "");
+    };
+  }
+  return null;
+}
+// A continuous recognizer can stay open through a long silence without ending, so check here too.
+window.setInterval(() => {
+  if (state !== "listening" || !listener.active || utterance.trim() || liveEl.textContent) return;
+  const act = silenceAction();
+  if (!act) return;
+  listener.abort();
+  act();
+}, 1000);
+
+/** How long to wait after you stop talking before your turn is sent. */
+function patienceFor(): number {
+  return feedback
+    ? Math.max(2500, settings.patienceMs * 2) // thinking aloud in English pauses longer
+    : FILLER_RE.test(utterance)
+      ? settings.patienceMs * 3
+      : settings.patienceMs;
+}
+
 const listener = new Listener({
   onStage(stage) {
     sttEvent();
-    micEl.textContent = MIC_STAGE[stage];
+    if (stage === "start") {
+      if (cycle) lastEnd = "";
+      cycleStart();
+    } else cycleMark(stage);
+    micEl.textContent = MIC_STAGE[stage] + (lastEnd ? `  ·  ${lastEnd}` : "");
+    // The patience window counts only time the mic could actually hear: restart it once the new
+    // recognizer has the mic, so words said during the restart gap don't get the turn cut off.
+    if (stage === "audio" && state === "listening" && patienceWait) armPatience(patienceWait);
     // Start the side recording only once the recognizer holds the mic. Opening a second stream first
     // left the recognizer with no audio on the Pixel. One recording spans the whole turn, across restarts.
     if (stage === "audio" && state === "listening" && settings.dualAsr && listener.lang === "ja-JP" && !recorder.active) {
@@ -159,16 +293,20 @@ const listener = new Listener({
   },
   onPartial(text) {
     sttEvent();
+    if (text) cycleMark("firstText");
     if (state === "paused" && wakeWords) return void wakeCommand(utterance + text);
     if (state !== "listening") return;
     if (text) {
       lastSpeechAt = performance.now();
-      clearTimeout(patienceTimer);
+      firstSpeechAt ||= lastSpeechAt;
+      disarmPatience();
     }
     liveEl.textContent = utterance + text;
   },
   onFinal(text) {
     sttEvent();
+    cycleMark("firstText");
+    if (cycle) cycle.c.text = (cycle.c.text ?? "") + text;
     if (state === "paused" && wakeWords) {
       utterance += text;
       if (!wakeCommand(utterance)) utterance = "";
@@ -177,11 +315,18 @@ const listener = new Listener({
     if (state !== "listening") return;
     utterance += text;
     lastSpeechAt = performance.now();
-    clearTimeout(patienceTimer);
+    firstSpeechAt ||= lastSpeechAt;
+    disarmPatience();
     liveEl.textContent = utterance;
+    // A continuous recognizer stays open after a phrase, so the patience window starts here, not in onEnd.
+    if (listener.continuous && listener.active && utterance.trim()) {
+      patienceWait = patienceFor();
+      armPatience(patienceWait);
+    }
   },
   onEnd() {
     sttEvent();
+    cycleEnd();
     if (state === "paused" && wakeWords) {
       utterance = "";
       return restartRecognizer();
@@ -189,28 +334,18 @@ const listener = new Listener({
     if (state !== "listening") return;
     if (utterance.trim()) {
       // Patience window: keep listening; submit only if nothing more is said.
-      const wait = feedback
-        ? Math.max(2500, settings.patienceMs * 2) // thinking aloud in English pauses longer
-        : FILLER_RE.test(utterance)
-          ? settings.patienceMs * 3
-          : settings.patienceMs;
-      clearTimeout(patienceTimer);
-      patienceTimer = window.setTimeout(() => {
-        if (state === "listening") submitUtterance();
-      }, wait);
+      const wait = patienceFor();
+      patienceWait = wait;
+      armPatience(wait + RESTART_GRACE_MS); // re-armed with `wait` when the next recognizer opens the mic
     } else {
-      const quietFor = performance.now() - listenStartedAt;
-      if (feedback && quietFor > NUDGE_AFTER_MS) return finishFeedback("No feedback heard. Back to the lesson.");
-      if (quietFor > PAUSE_AFTER_MS) return pause("聞こえなかったので一時停止しました");
-      if (quietFor > NUDGE_AFTER_MS && !nudged) {
-        nudged = true;
-        return sendTurn("[SILENCE]", "");
-      }
+      const act = silenceAction();
+      if (act) return act();
     }
     restartRecognizer();
   },
   onError(code: SttError) {
     sttEvent();
+    if (cycle) cycle.c.error = code;
     if (code !== "aborted") micEl.textContent = `mic: ${code}`;
     if (code === "no-speech" || code === "aborted") return; // onEnd follows and restarts
     if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") {
@@ -235,6 +370,10 @@ function setState(s: State) {
   stopBtn.classList.toggle("resume", undoable);
   feedbackBtn.hidden = s === "idle";
   if (s !== "listening") micEl.textContent = "";
+  // Warm-up / quiz progress, e.g. "Warm-up 3/10".
+  const w = drill?.current;
+  drillCountEl.hidden = !w || s === "idle";
+  if (drill && w) drillCountEl.textContent = `${drill.mode === "quiz" ? "Quiz" : "Warm-up"} ${drill.position}/${drill.words.length}`;
 }
 
 /** Restart the recognizer, backing off if Chrome keeps ending it immediately. */
@@ -263,6 +402,7 @@ function listenForResume() {
   wakeWords = true;
   utterance = "";
   listener.lang = "ja-JP";
+  listener.continuous = settings.continuousMic;
   sttEvent();
   try {
     listener.start();
@@ -291,7 +431,8 @@ function wakeCommand(heard: string): boolean {
     stopWakeWords();
     addLine("you", heard);
     nudged = false;
-    sendTurn("[WRAPUP]", "");
+    if (drill) stop("おつかれさまでした！");
+    else sendTurn("[WRAPUP]", "");
   } else if (FEEDBACK_RE.test(t)) {
     stopWakeWords();
     startFeedback();
@@ -307,9 +448,12 @@ function listen() {
   englishNext = false;
   utterance = "";
   liveEl.textContent = "";
+  disarmPatience();
   listenStartedAt = performance.now();
   lastSpeechAt = 0;
+  firstSpeechAt = 0;
   speaker.sleep();
+  listener.continuous = settings.continuousMic;
   setState("listening");
   try {
     listener.start();
@@ -319,7 +463,7 @@ function listen() {
 }
 
 function submitUtterance() {
-  clearTimeout(patienceTimer);
+  disarmPatience();
   listener.abort();
   const recording = recorder.stop();
   const heard = utterance.trim();
@@ -328,6 +472,7 @@ function submitUtterance() {
   const spokeEnglish = listener.lang === "en-US";
   if (!heard) return listen();
   if (feedback) return void saveFeedback(heard);
+  if (drill) return drillAnswer(heard);
   nudged = false;
   if (STOP_RE.test(squash(heard))) {
     addLine(spokeEnglish ? "you-en" : "you", heard);
@@ -468,7 +613,7 @@ function isEndRequest(heard: string): boolean {
 /** Listens for one English turn and saves it as feedback about the app; it never reaches the lesson. */
 function startFeedback() {
   const thenPause = state === "paused";
-  clearTimeout(patienceTimer);
+  disarmPatience();
   listener.abort();
   recorder.discard();
   speaker.onIdle = null;
@@ -507,7 +652,7 @@ function finishFeedback(reply: string) {
     return note(reply);
   }
   setState("speaking");
-  speaker.onIdle = () => state === "speaking" && listen();
+  speaker.onIdle = () => state === "speaking" && (drill ? drillAsk() : listen());
   speaker.speak("TE", reply);
 }
 
@@ -580,6 +725,15 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
           note(`Error: ${text}`);
           return;
         }
+        if (tag === "CHAT") {
+          replyLines.push("[CHAT]"); // marks the workshop's mini-chat for grading; not spoken
+          return;
+        }
+        if (tag === "HOOK") {
+          replyLines.push(`[HOOK] ${text}`);
+          void storeHook(text);
+          return;
+        }
         replyLines.push(`[${tag}] ${text}`);
         lastReply.push({ tag, text });
         addLine(tag, text);
@@ -595,6 +749,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
       streaming = false;
       if (replyLines.length) history.push({ role: "assistant", content: replyLines.join("\n") });
       else history.pop();
+      void flushAnnotations(); // lines shown before the interruption still get their lookups
       return;
     }
     failed = true;
@@ -618,12 +773,28 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   }
   if (failed && !replyLines.length) return pause("エラーで一時停止しました");
   if (endRequested) {
-    // Finish the goodbye, then stop listening and grade/save the session.
-    speaker.onIdle = () => state === "speaking" && stop("おつかれさまでした！");
-    if (!speaker.speaking && state !== "idle") stop("おつかれさまでした！");
+    // Finish the goodbye, then grade/save the session (and quiz, if the lesson had no warm-up).
+    speaker.onIdle = () => state === "speaking" && endLesson();
+    if (!speaker.speaking && state !== "idle") endLesson();
     return;
   }
   if (!speaker.speaking && (state === "speaking" || state === "thinking")) listen();
+}
+
+/** A workshop's `[HOOK] word | learner | the hook` line: save it to the word right away. */
+async function storeHook(line: string) {
+  const [word = "", source = "", ...rest] = line.split("|").map((x) => x.trim());
+  const hook = rest.join(" | ").trim();
+  if (!word || !hook) return;
+  const s = session;
+  const id = s?.plan.words.find((w) => w.word === word)?.id;
+  try {
+    await saveHook(settings.passcode, { word, id, hook, source: source === "teacher" ? "teacher" : "learner" });
+    s?.hooks.push({ word, hook });
+    note(`Memory hook saved for ${word}: ${hook}`);
+  } catch (e) {
+    note(`Couldn't save the hook for ${word} (${(e as Error).message}).`);
+  }
 }
 
 // ---------- session control ----------
@@ -644,11 +815,192 @@ async function start() {
   transcriptEl.replaceChildren();
   if (!plan) await loadPlan();
   if (!plan) return note("Couldn't load today's lesson; check the passcode and connection.");
+  warmedUp = false;
+  if (quickcheckDue()) return void startDrill(plan);
   beginScene(plan);
 }
 
+/** The lesson ended politely (終わり / the goodbye's [END]). Without a warm-up at the start, a short vocab quiz
+ *  follows: grade first, so the quiz can pick the words this session showed you know least. */
+let warmedUp = false; // this lesson started with the quick-check warm-up
+async function endLesson() {
+  if (!settings.endQuiz || warmedUp || !session) return stop("おつかれさまでした！");
+  const sessionId = session.id;
+  listener.abort();
+  setState("thinking");
+  statusLabel.textContent = "採点中…";
+  await finishSession();
+  if (state !== "thinking") return; // stopped meanwhile
+  let words: QuickCheck["words"] = [];
+  try {
+    words = (await fetchQuiz(settings.passcode, sessionId)).words;
+  } catch (e) {
+    note(`Quiz unavailable (${(e as Error).message}).`);
+  }
+  if (state !== "thinking") return;
+  if (!words.length) return stop("おつかれさまでした！");
+  drill = new QuickCheck(words, "quiz", sessionId);
+  drill.next();
+  drillAsk([{ tag: "TE", text: `Quick quiz: ${words.length} words from today. English to Japanese. Say skip to finish.` }]);
+}
+
+// ---------- quick-check warm-up (CURRICULUM.md §5a) ----------
+let drill: QuickCheck | null = null;
+
+function quickcheckDue(): boolean {
+  return settings.quickCheck && !!quickcheck && quickcheck.remaining > 0 && quickcheck.runs < quickcheck.maxRuns;
+}
+
+function showQuickcheckStatus() {
+  lessonCard.setQuickcheck(
+    quickcheckDue()
+      ? `Quick check first (run ${quickcheck!.runs + 1} of ${quickcheck!.maxRuns}): English word → say it in Japanese. Say "skip" to go to the lesson.`
+      : "",
+  );
+}
+
+async function startDrill(p: LessonPlan) {
+  setState("thinking");
+  lessonCard.setEnabled(false);
+  let words: QuickCheck["words"] = [];
+  try {
+    words = (await fetchQuickcheck(settings.passcode)).words;
+  } catch (e) {
+    note(`Quick check unavailable (${(e as Error).message}).`);
+  }
+  if (state !== "thinking") return; // stopped meanwhile
+  if (!words.length) return beginScene(p);
+  drill = new QuickCheck(words);
+  warmedUp = true;
+  drill.next();
+  const listening = words.some((w) => w.dir === "listen") ? " When I say a word in Japanese, tell me what it means in English." : "";
+  drillAsk([{ tag: "TE", text: `Quick check. I say a word in English, you say it in Japanese.${listening} Say skip to go to the lesson.` }]);
+}
+
+/** Speak the current prompt (after any lines in `before`), then listen for the answer. */
+function drillAsk(before: { tag: Tag; text: string }[] = []) {
+  const w = drill?.current;
+  if (!w) return finishDrill();
+  const listenCheck = w.dir === "listen";
+  // Listening: you hear the word in Japanese (shown only after you answer) and reply in English.
+  lastReply = [...before, listenCheck ? { tag: "T", text: w.word } : { tag: "TE", text: w.prompt }];
+  for (const l of before) addLine(l.tag, l.text);
+  if (listenCheck) addLine("note", "🎧 What does this mean? Answer in English.");
+  else addLine("TE", w.prompt);
+  englishNext = listenCheck;
+  void flushAnnotations();
+  setState("speaking");
+  speaker.onIdle = () => state === "speaking" && listen();
+  for (const l of lastReply) speaker.speak(l.tag, l.text);
+}
+
+function drillAnswer(heard: string) {
+  const d = drill!;
+  const w = d.current!;
+  const t = squash(heard);
+  if (heard) addLine(w.dir === "listen" ? "you-en" : "you", heard);
+  if (SKIP_ALL.test(t)) return finishDrill();
+  if (STOP_RE.test(t)) return stopResumable();
+  if (isEndRequest(heard)) return stop("おつかれさまでした！");
+  if (PAUSE_RE.test(t)) {
+    pause("一時停止しました。「再開」で続けます。");
+    return listenForResume();
+  }
+  if (FEEDBACK_RE.test(t)) return startFeedback();
+  if (/^(もう一度|もういちど|もう一回|もういっかい|again|repeat|sayagain)$/.test(t)) return drillAsk();
+  const quick = firstSpeechAt > 0 && firstSpeechAt - listenStartedAt < INSTANT_MS && !FILLER_START.test(heard);
+  if (w.dir === "listen") {
+    const answered = Boolean(heard) && !DONT_KNOW.test(t);
+    if (!answered || matchesMeaning(heard, w)) return drillScore(answered ? (quick ? "instant" : "hesitant") : "miss");
+    // Not a dictionary match: ask Claude whether it's a synonym or the right idea.
+    setState("thinking");
+    judgeMeaning(settings.passcode, w, heard)
+      .catch(() => ({ ok: false }))
+      .then(({ ok }) => {
+        if (drill === d && d.current === w && state === "thinking") drillScore(ok ? (quick ? "instant" : "hesitant") : "miss");
+      });
+    return;
+  }
+  const ok = Boolean(heard) && !DONT_KNOW.test(t) && matches([heard], w);
+  drillScore(ok ? (quick ? "instant" : "hesitant") : "miss");
+}
+
+/** Record the current word's result, say so, and move on. */
+function drillScore(result: "instant" | "hesitant" | "miss") {
+  const d = drill!;
+  const w = d.current!;
+  d.record(result);
+  // Warm-up: a right answer goes straight to the next word. The quiz still confirms with a quick はい.
+  const silentIfRight = d.mode !== "quiz" && result !== "miss";
+  if (w.dir === "listen") {
+    // The word and its meaning always appear in the transcript; a miss also hears the meaning spoken.
+    note(`${w.word}（${w.reading}）: ${w.prompt}`);
+    if (silentIfRight) return drillNext([]);
+    const reply: { tag: Tag; text: string }[] =
+      result === "instant" ? [{ tag: "T", text: "はい！" }] : [{ tag: "TE", text: `${result === "hesitant" ? "Yes, " : ""}${w.prompt}.` }];
+    return drillNext(reply);
+  }
+  if (silentIfRight) return drillNext([]);
+  // Instant: a quick はい. Otherwise you hear the word, so a miss still teaches it.
+  const reply: { tag: Tag; text: string }[] = [{ tag: "T", text: result === "instant" ? "はい！" : result === "hesitant" ? `はい、${w.word}。` : `${w.word}。` }];
+  drillNext(reply);
+}
+
+/** Say the reply, then ask the next word (or finish). */
+function drillNext(reply: { tag: Tag; text: string }[]) {
+  const d = drill!;
+  if (!d.done) {
+    d.next();
+    return drillAsk(reply);
+  }
+  if (!reply.length) return finishDrill();
+  lastReply = reply;
+  for (const l of reply) addLine(l.tag, l.text);
+  void flushAnnotations();
+  setState("speaking");
+  speaker.onIdle = () => state === "speaking" && finishDrill();
+  for (const l of reply) speaker.speak(l.tag, l.text);
+}
+const FILLER_START = /^\s*(えーと|ええと|えっと|あのー?|うーん|um|uh)/i;
+
+/** Save the answers so far (in the background), then start the lesson (warm-up) or end it (quiz). */
+function finishDrill() {
+  const d = drill;
+  if (!d) return;
+  saveDrill();
+  if (state === "idle") return;
+  if (d.mode === "quiz") stop("おつかれさまでした！");
+  else if (plan) beginScene(plan);
+  else stop();
+}
+
+function saveDrill() {
+  const d = drill;
+  drill = null;
+  if (!d) return;
+  note(d.summary());
+  if (!d.results.length) return;
+  if (d.mode === "quiz") {
+    sendQuiz(settings.passcode, d.sessionId, d.results)
+      .then((r) => {
+        const byId = new Map(d.words.map((w) => [w.id, w.word]));
+        const line = r.moves.map((m) => `${byId.get(m.id) ?? m.id} ${m.famFrom}→${m.famTo}`).join("、");
+        if (line) note(`Familiarity: ${line}`);
+      })
+      .catch((e: Error) => note(`Couldn't save the quiz (${e.message}).`));
+    return;
+  }
+  sendQuickcheck(settings.passcode, d.results)
+    .then((r) => {
+      if (quickcheck) quickcheck = { ...quickcheck, runs: r.runs, remaining: r.remaining };
+      showQuickcheckStatus();
+    })
+    .catch((e: Error) => note(`Couldn't save the quick check (${e.message}).`));
+}
+
 function beginScene(p: LessonPlan) {
-  session = { id: crypto.randomUUID(), started: new Date().toISOString(), plan: p, gradedUpTo: 0 };
+  session = { id: crypto.randomUUID(), started: new Date().toISOString(), plan: p, gradedUpTo: 0, hooks: [] };
+  speaker.partnerGender = scenes.find((x) => x.id === p.sceneId)?.gender ?? "";
   lessonCard.setEnabled(false);
   history = [];
   lastReply = [];
@@ -677,8 +1029,10 @@ async function loadPlan(opts: { sceneId?: string; tier?: number; exclude?: strin
     const r = await fetchPlan(settings.passcode, opts);
     plan = r.plan;
     scenes = r.scenes;
+    quickcheck = r.quickcheck ?? null;
     planPicked = Boolean(opts.sceneId);
     lessonCard.render(plan, scenes, planPicked);
+    showQuickcheckStatus();
   } catch (e) {
     note(`Lesson plan: ${(e as Error).message}`);
   }
@@ -721,7 +1075,7 @@ async function gradeTurns(s: NonNullable<typeof session>, turns: Message[]) {
     if ("skipped" in r) pending.remove();
     else {
       s.gradedUpTo = turns.length;
-      pending.replaceWith(renderWrapup(r, scenes));
+      pending.replaceWith(renderWrapup(r, scenes, s.hooks));
     }
   } catch (e) {
     pending.textContent = `Couldn't save this session: ${(e as Error).message}`;
@@ -733,7 +1087,7 @@ async function gradeTurns(s: NonNullable<typeof session>, turns: Message[]) {
 function pause(reason: string) {
   feedback = null;
   wakeWords = false;
-  clearTimeout(patienceTimer);
+  disarmPatience();
   listener.abort();
   recorder.discard();
   speaker.cancel();
@@ -747,7 +1101,7 @@ function pause(reason: string) {
 function hold() {
   feedback = null;
   wakeWords = false;
-  clearTimeout(patienceTimer);
+  disarmPatience();
   listener.abort();
   recorder.discard();
   speaker.cancel();
@@ -761,6 +1115,7 @@ function resume() {
   speaker.unlock();
   requestWakeLock();
   nudged = false;
+  if (drill) return drillAsk();
   if (streaming) {
     // The reply is still arriving: speak the rest of it, then listen (sendTurn does that when it ends).
     setState("thinking");
@@ -778,7 +1133,7 @@ function replayLine(tag: Tag, text: string) {
   if (state === "thinking" || state === "speaking") hold();
   speaker.cancel();
   if (state === "listening") {
-    clearTimeout(patienceTimer);
+    disarmPatience();
     listener.abort();
     recorder.discard();
     setState("speaking");
@@ -810,7 +1165,8 @@ function resumeStopped() {
 
 function stop(reason?: string, opts: { keep?: boolean } = {}) {
   feedback = null;
-  clearTimeout(patienceTimer);
+  saveDrill();
+  disarmPatience();
   listener.abort();
   recorder.discard();
   speaker.cancel();
@@ -893,8 +1249,15 @@ function addLine(kind: string, text: string) {
   if (japanese) {
     renderPlain(body, text);
     pendingAnnotations.push({ el: body, text });
+    // Your lines and notes are tappable right away. The partner's lines are batched until their reply
+    // finishes, which would leave yours plain for the whole reply (or longer, if you interrupt it).
+    if (kind === "you" || kind === "note") void flushAnnotations();
   } else body.textContent = text;
-  row.append(who, body);
+  const side = document.createElement("div");
+  side.className = "side";
+  side.append(who);
+  row.append(side, body);
+  if (japanese) side.append(translateButton(row, text));
   if (kind === "P" || kind === "T" || kind === "TE" || kind === "R") {
     const play = document.createElement("button");
     play.type = "button";
@@ -909,10 +1272,43 @@ function addLine(kind: string, text: string) {
 }
 
 // ---------- word lookup ----------
-const JAPANESE_KINDS = new Set(["you", "P", "T", "R"]);
+const JAPANESE_KINDS = new Set(["you", "P", "T", "R", "note"]); // notes: Japanese status messages (一時停止…) get tap-to-look-up too
 let pendingAnnotations: { el: HTMLElement; text: string }[] = [];
 
 /** Adds furigana and tappable words to the lines shown since the last call (one request per turn). */
+/** "EN" under the speaker name: shows (or hides) an English translation of the whole line. */
+function translateButton(row: HTMLElement, text: string): HTMLButtonElement {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "translate";
+  btn.setAttribute("aria-label", "Translate this line");
+  btn.textContent = "EN";
+  let out: HTMLDivElement | null = null;
+  btn.addEventListener("click", async () => {
+    if (out) {
+      out.hidden = !out.hidden;
+      btn.classList.toggle("on", !out.hidden);
+      return;
+    }
+    out = document.createElement("div");
+    out.className = "trans";
+    out.lang = "en";
+    out.textContent = "…";
+    row.append(out);
+    btn.classList.add("on");
+    try {
+      out.textContent = await translate(text, settings.passcode);
+    } catch (e) {
+      out.textContent = `Couldn't translate: ${(e as Error).message}`;
+      const failed = out;
+      out = null; // tap again to retry
+      window.setTimeout(() => failed.remove(), 4000);
+      btn.classList.remove("on");
+    }
+  });
+  return btn;
+}
+
 async function flushAnnotations() {
   const batch = pendingAnnotations.splice(0, 16);
   if (!batch.length || !settings.passcode) return;
@@ -929,6 +1325,10 @@ async function flushAnnotations() {
 }
 
 new LookupSheet(transcriptEl, {
+  async markHard(w) {
+    await updateWord(settings.passcode, { ...w, action: "hard" });
+    return "★ Marked as hard";
+  },
   speak(text) {
     if (state !== "idle" && state !== "paused") return false; // the mic would hear it
     speaker.cancel();
@@ -1008,6 +1408,7 @@ form.addEventListener("input", () => {
   settings.passcode = String(f.get("passcode") ?? "");
   settings.ttsEngine = f.get("ttsEngine") === "phone" ? "phone" : "cloud";
   settings.cloudPartner = String(f.get("cloudPartner") ?? settings.cloudPartner);
+  settings.cloudPartnerMale = String(f.get("cloudPartnerMale") ?? settings.cloudPartnerMale);
   settings.cloudTeacher = String(f.get("cloudTeacher") ?? settings.cloudTeacher);
   settings.cloudEnglish = String(f.get("cloudEnglish") ?? settings.cloudEnglish);
   settings.partnerVoice = String(f.get("partnerVoice") ?? "");
@@ -1016,6 +1417,10 @@ form.addEventListener("input", () => {
   settings.audioOnly = f.get("audioOnly") === "on";
   settings.dualAsr = f.get("dualAsr") === "on";
   settings.furigana = f.get("furigana") === "on";
+  settings.quickCheck = f.get("quickCheck") === "on";
+  settings.endQuiz = f.get("endQuiz") === "on";
+  settings.continuousMic = f.get("continuousMic") === "on";
+  listener.continuous = settings.continuousMic;
   applyVoiceSettings();
   saveSettings();
   syncSettingsForm();
@@ -1032,6 +1437,7 @@ form.addEventListener("input", () => {
 // Picking a voice plays a short sample in it (not mid-lesson, where the mic would hear it).
 const VOICE_SAMPLES: Record<string, [Tag, string]> = {
   cloudPartner: ["P", "いらっしゃいませ。温めますか？"],
+  cloudPartnerMale: ["P", "いらっしゃいませ。どちらまでですか？"],
   partnerVoice: ["P", "いらっしゃいませ。温めますか？"],
   cloudTeacher: ["T", "いいですね！もう一度言ってみましょう。"],
   teacherVoice: ["T", "いいですね！もう一度言ってみましょう。"],
@@ -1061,9 +1467,10 @@ async function refreshCloudVoices() {
     return;
   }
   const names = new Set([...voices.ja, ...voices.en].map((v) => v.name));
-  if (![settings.cloudPartner, settings.cloudTeacher, settings.cloudEnglish].every((n) => names.has(n))) {
+  if (![settings.cloudPartner, settings.cloudPartnerMale, settings.cloudTeacher, settings.cloudEnglish].every((n) => names.has(n))) {
     const d = defaultCloudChoice(voices);
     settings.cloudPartner = names.has(settings.cloudPartner) ? settings.cloudPartner : d.partner;
+    settings.cloudPartnerMale = names.has(settings.cloudPartnerMale) ? settings.cloudPartnerMale : d.partnerMale;
     settings.cloudTeacher = names.has(settings.cloudTeacher) ? settings.cloudTeacher : d.teacher;
     settings.cloudEnglish = names.has(settings.cloudEnglish) ? settings.cloudEnglish : d.english;
     saveSettings();
@@ -1074,6 +1481,7 @@ async function refreshCloudVoices() {
     sel.replaceChildren(...list.map((v) => new Option(label(v), v.name)));
   };
   fill("cloudPartner", voices.ja);
+  fill("cloudPartnerMale", voices.ja);
   fill("cloudTeacher", voices.ja);
   fill("cloudEnglish", voices.en);
   status.textContent = `${voices.ja.length} Japanese and ${voices.en.length} English Google voices.`;
@@ -1089,8 +1497,120 @@ async function refreshCloudVoices() {
 }
 refreshCloudVoices();
 
+new WordsDialog(() => settings.passcode);
+
+// ---------- backup ----------
+const backupStatus = $("backup-status");
+$("export-data").addEventListener("click", async () => {
+  backupStatus.textContent = "Exporting…";
+  try {
+    const res = await fetch("/api/export", { headers: { "x-passcode": settings.passcode } });
+    if (!res.ok) throw new Error(res.status === 401 ? "wrong passcode" : `HTTP ${res.status}`);
+    const data = (await res.json()) as { tables: Record<string, unknown[]>; settings?: unknown };
+    const { passcode: _omit, ...appSettings } = settings;
+    data.settings = appSettings;
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+    a.download = `jp-practice-${localDay()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+    backupStatus.textContent = `Exported ${describeBackup(data.tables)}.`;
+  } catch (e) {
+    backupStatus.textContent = `Export failed: ${(e as Error).message}`;
+  }
+});
+const importFile = $<HTMLInputElement>("import-file");
+$("import-data").addEventListener("click", () => importFile.click());
+importFile.addEventListener("change", async () => {
+  const file = importFile.files?.[0];
+  importFile.value = "";
+  if (!file) return;
+  let data: { app?: string; exported?: string; tables?: Record<string, unknown[]>; settings?: Partial<Settings> };
+  try {
+    data = JSON.parse(await file.text());
+    if (data.app !== "jp-practice" || !data.tables) throw new Error("not a JP Practice export");
+  } catch (e) {
+    backupStatus.textContent = `Can't read that file: ${(e as Error).message}`;
+    return;
+  }
+  // Replacing everything is hard to undo: ask with a second, explicit button.
+  const confirmBtn = document.createElement("button");
+  confirmBtn.type = "button";
+  confirmBtn.textContent = "Replace server data with this file";
+  backupStatus.replaceChildren(
+    `${file.name}: ${describeBackup(data.tables)}, exported ${data.exported?.slice(0, 10) ?? "?"}. This replaces everything on the server. `,
+    confirmBtn,
+  );
+  confirmBtn.addEventListener("click", async () => {
+    if (state !== "idle") {
+      backupStatus.textContent = "Stop the lesson first, then import.";
+      return;
+    }
+    confirmBtn.disabled = true;
+    try {
+      const res = await fetch("/api/import", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-passcode": settings.passcode },
+        body: JSON.stringify(data),
+      });
+      const r = (await res.json().catch(() => ({}))) as { imported?: Record<string, number>; error?: string };
+      if (!res.ok) throw new Error(r.error ?? `HTTP ${res.status}`);
+      if (data.settings && typeof data.settings === "object") {
+        const { passcode: _omit, ...rest } = data.settings;
+        Object.assign(settings, rest);
+        saveSettings();
+        applyVoiceSettings();
+        syncSettingsForm();
+      }
+      backupStatus.textContent = `Imported ${Object.entries(r.imported ?? {}).map(([t, n]) => `${n} ${t}`).join(", ")}.`;
+      plan = null;
+      planPicked = false;
+      void loadPlan();
+    } catch (e) {
+      backupStatus.textContent = `Import failed: ${(e as Error).message}`;
+    }
+  });
+});
+function describeBackup(tables: Record<string, unknown[]> = {}): string {
+  const n = (t: string) => tables[t]?.length ?? 0;
+  return `${n("items")} tracked items, ${n("sessions")} sessions`;
+}
+
+/** Diagnostics for Copy log and Send feedback: latency per turn, mic cycles, device and settings (no passcode). */
+function appLog() {
+  const { passcode: _omit, ...shared } = settings;
+  return { at: new Date().toISOString(), userAgent: navigator.userAgent, settings: shared, voices: (refreshVoices(), voiceSummary), turns: turnLog.slice(-60), mic: micLog };
+}
+
+const feedbackText = $("feedback-text") as HTMLTextAreaElement;
+const feedbackLog = $("feedback-log") as HTMLInputElement;
+const feedbackStatus = $("feedback-status");
+const sendFeedbackBtn = $("send-feedback-btn") as HTMLButtonElement;
+sendFeedbackBtn.addEventListener("click", async () => {
+  const typed = feedbackText.value.trim();
+  if (!typed && !feedbackLog.checked) return void (feedbackStatus.textContent = "Type a note or attach the log.");
+  sendFeedbackBtn.disabled = true;
+  feedbackStatus.textContent = "Sending…";
+  try {
+    const p = session?.plan ?? plan;
+    const { id } = await sendFeedback(settings.passcode, {
+      text: typed || "(log only)",
+      sessionId: session?.id,
+      sceneId: p?.sceneId,
+      context: history.slice(-8),
+      log: feedbackLog.checked ? appLog() : undefined,
+    });
+    feedbackText.value = "";
+    feedbackStatus.textContent = `Sent (#${id}).`;
+  } catch (e) {
+    feedbackStatus.textContent = `Couldn't send: ${(e as Error).message}. Your note is still in the box.`;
+  } finally {
+    sendFeedbackBtn.disabled = false;
+  }
+});
+
 $("copy-log").addEventListener("click", async () => {
-  const data = JSON.stringify({ userAgent: navigator.userAgent, voices: (refreshVoices(), voiceSummary), turns: turnLog }, null, 2);
+  const data = JSON.stringify(appLog(), null, 2);
   try {
     await navigator.clipboard.writeText(data);
     note("Latency log copied to clipboard.");
@@ -1101,6 +1621,8 @@ $("copy-log").addEventListener("click", async () => {
 $("clear-log").addEventListener("click", () => {
   turnLog.length = 0;
   localStorage.removeItem("turnLog");
+  micLog.length = 0;
+  localStorage.removeItem("micLog");
   renderLog();
 });
 $("test-voices").addEventListener("click", () => {

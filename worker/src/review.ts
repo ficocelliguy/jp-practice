@@ -3,8 +3,9 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import reviewPrompt from "../../prompts/review.md";
-import vocabIndex from "../../curriculum/vocab-index.json";
-import { PATTERNS, addDays, getScene, intervalDays, isDay, parsePlan, type LessonPlan } from "./lesson";
+import { ALL_FORMS, VOCAB, formLabel, formTarget, type FormKey } from "./forms";
+import { NO_USAGE, countUsage, isHard, nextFamiliarity, outcomeFromUsage, startFamiliarity, type Usage } from "./familiarity";
+import { PATTERNS, WORKSHOP, addDays, getScene, intervalDays, isDay, parsePlan, type LessonPlan } from "./lesson";
 
 const PRODUCE_OUTCOMES = [
   "confident",
@@ -36,8 +37,22 @@ const REVIEW_SCHEMA = {
       type: "array",
       items: {
         type: "object",
-        properties: { word: str, reading: str, gloss: str, outcome: { type: "string", enum: ["confident", "corrected_simple", "corrected_significant", "asked"] } },
+        properties: {
+          word: str,
+          reading: str,
+          gloss: str,
+          outcome: { type: "string", enum: ["confident", "helped", "corrected_simple", "corrected_significant", "failed_repeat", "asked", "misunderstood"] },
+        },
         required: ["word", "reading", "gloss", "outcome"],
+        additionalProperties: false,
+      },
+    },
+    forms: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { word: str, form: { type: "string", enum: ALL_FORMS }, outcome: { type: "string", enum: [...PRODUCE_OUTCOMES] } },
+        required: ["word", "form", "outcome"],
         additionalProperties: false,
       },
     },
@@ -50,27 +65,31 @@ const REVIEW_SCHEMA = {
         additionalProperties: false,
       },
     },
+    offbase: { type: "array", items: str },
     summary_en: str,
     remember: {
       type: "array",
       items: { type: "object", properties: { ja: str, en: str }, required: ["ja", "en"], additionalProperties: false },
     },
   },
-  required: ["items", "incidental", "corrections", "summary_en", "remember"],
+  required: ["items", "forms", "incidental", "corrections", "offbase", "summary_en", "remember"],
   additionalProperties: false,
 };
 
 export interface Review {
   items: { id: string; outcome: Outcome }[];
+  forms?: { word: string; form: FormKey; outcome: Outcome }[];
   incidental: { word: string; reading: string; gloss: string; outcome: Outcome }[];
   corrections: { said: string; correct: string; kind: "simple" | "significant"; note_en: string }[];
+  /** learner lines that answered something other than what was said (didn't understand it) */
+  offbase?: string[];
   summary_en: string;
   remember: { ja: string; en: string }[];
 }
 
 interface Target {
   id: string;
-  kind: "produce" | "pattern" | "recognize";
+  kind: "produce" | "pattern" | "recognize" | "form";
   text: string;
   reading: string;
   gloss: string;
@@ -80,10 +99,14 @@ interface Target {
 }
 
 function targetsFor(plan: LessonPlan): Target[] {
-  const s = getScene(plan.sceneId)!;
   const out: Target[] = [];
   const seen = new Set<string>();
   const add = (t: Target) => !seen.has(t.id) && (seen.add(t.id), out.push(t));
+  if (plan.kind === "workshop") {
+    for (const w of plan.words) add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: false });
+    return out;
+  }
+  const s = getScene(plan.sceneId)!;
   for (const w of s.produce) add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: false });
   for (const w of [...plan.warmup, ...plan.cameos])
     add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: true });
@@ -99,9 +122,8 @@ function targetsFor(plan: LessonPlan): Target[] {
 interface ItemRow {
   id: string;
   box: number;
-  hard: number;
-  hard_streak: number;
   due: string;
+  familiarity: number;
 }
 interface Move {
   id: string;
@@ -111,19 +133,20 @@ interface Move {
   from: number | null; // null = new item
   to: number;
   hard: boolean;
+  /** familiarity before (null = new) and after */
+  famFrom: number | null;
+  famTo: number;
+  usage?: Usage;
 }
 
-/** Leitner rules from CURRICULUM.md §5. Returns the new box, hard flag and streak. */
-function schedule(row: ItemRow | null, outcome: Outcome, today: string) {
-  if (!row) {
-    // First time seen: placement-style start (§7a).
-    const box = { confident: 4, understood: 3, helped: 2 }[outcome as string] ?? 1;
-    const hard = outcome === "corrected_significant" || outcome === "failed_repeat";
-    return { box, hard, streak: 0 };
-  }
+/**
+ * Leitner rules from CURRICULUM.md §5: when the item comes back. How well it's known (and so whether it's
+ * hard) is its familiarity score, from familiarity.ts.
+ */
+export function schedule(row: { box: number; due: string } | null, outcome: string, today: string): number {
+  // First time seen: placement-style start (§7a).
+  if (!row) return { confident: 4, understood: 3, helped: 2 }[outcome] ?? 1;
   let { box } = row;
-  let hard = Boolean(row.hard);
-  let streak = row.hard_streak;
   const wasDue = row.due <= today;
   const drop = (n: number) => {
     const to = Math.max(0, box - n);
@@ -132,33 +155,27 @@ function schedule(row: ItemRow | null, outcome: Outcome, today: string) {
   switch (outcome) {
     case "confident":
       box = Math.min(6, box + (wasDue && box >= 2 ? 2 : 1));
-      if (hard && ++streak >= 3) (hard = false), (streak = 0);
       break;
     case "understood":
       box = Math.min(6, box + 1);
       break;
-    case "helped":
-      break; // due date moves out, box stays
     case "corrected_simple":
     case "avoided":
+    case "missed_hearing":
       drop(1);
       break;
     case "corrected_significant":
-      drop(2);
-      (hard = true), (streak = 0);
-      break;
-    case "failed_repeat":
-      box = row.box === 6 ? 3 : 0;
-      (hard = true), (streak = 0);
-      break;
     case "asked":
     case "misunderstood":
       drop(2);
       break;
-    default:
+    case "failed_repeat":
+      box = row.box === 6 ? 3 : 0;
       break;
+    default:
+      break; // helped, heard: due date moves out, box stays
   }
-  return { box, hard, streak };
+  return box;
 }
 
 const COUNTER: Partial<Record<Outcome, string>> = {
@@ -211,6 +228,8 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
           role: "user",
           content: JSON.stringify({
             ...(context.length ? { earlier: lines(context) } : {}),
+            ...(plan.kind === "workshop" ? { mode: "workshop" } : {}),
+            ...(plan.forms.length ? { form_targets: plan.forms.map(({ word, form }) => ({ word, form })) } : {}),
             transcript,
             targets: targets.map(({ id, kind, text }) => ({ id, kind, text })),
           }),
@@ -276,11 +295,12 @@ export async function saveReview(
   const prevReview = prev ? (JSON.parse(prev.review_json) as Review) : null;
   const history = prev ? [...(JSON.parse(prev.transcript_json) as Turn[]), ...s.history] : s.history;
   const learnerTurns = (prev?.turns ?? 0) + s.learnerTurns;
-  const scene = getScene(plan.sceneId)!;
+  const scene = plan.kind === "workshop" ? null : getScene(plan.sceneId)!;
+  const produceTargets = scene ? scene.produce : plan.words;
   const targets = targetsFor(plan);
   // 2. Schedule. Only outcomes for known targets count; recognize outcomes only for recognize targets.
   const byId = new Map(targets.map((t) => [t.id, t]));
-  const graded = new Map<string, { target: Target; outcome: Outcome }>();
+  const graded = new Map<string, { target: Target; outcome: Outcome | null }>();
   for (const g of review.items ?? []) {
     const target = byId.get(g.id);
     if (!target) continue;
@@ -290,15 +310,52 @@ export async function saveReview(
   }
   // Scene words that never came up still enter the review pool.
   for (const t of targets) if (t.kind === "produce" && !t.review && !graded.has(t.id)) graded.set(t.id, { target: t, outcome: "not_used" });
+  // Verb/adjective forms (CURRICULUM.md §5): only dictionary verbs/adjectives, only forms of their class.
+  // A listed form that never came up doesn't enter the pool (review: true), like a review word.
+  for (const f of (review.forms ?? []).slice(0, 12)) {
+    const t = formTarget(f.word, f.form);
+    if (!t || graded.has(t.id)) continue;
+    graded.set(t.id, {
+      target: { id: t.id, kind: "form", text: t.word, reading: t.reading, gloss: formLabel(t.word, t.form), hook: "", review: true },
+      outcome: f.outcome,
+    });
+  }
   // Words picked up along the way: dictionary words keep their dictionary id; others get 'w:<word>'.
-  const index = vocabIndex as unknown as Record<string, [string, string, string, string]>;
-  for (const w of (review.incidental ?? []).slice(0, 8)) {
+  for (const w of (review.incidental ?? []).slice(0, 12)) {
     if (!w.word || targets.some((t) => t.text === w.word)) continue;
-    const dict = index[w.word];
+    const dict = VOCAB[w.word];
     const target: Target = dict
       ? { id: dict[0], kind: "produce", text: w.word, reading: dict[1], gloss: dict[2], hook: dict[3], review: false }
       : { id: `w:${w.word.slice(0, 40)}`, kind: "produce", text: w.word.slice(0, 40), reading: w.reading.slice(0, 40), gloss: w.gloss.slice(0, 80), hook: "", review: false };
     if (!graded.has(target.id)) graded.set(target.id, { target, outcome: w.outcome });
+  }
+
+  // Words you already track that came up on their own count too: every use, correction and question is
+  // read off the transcript (familiarity.ts), not only the targets the grader looked at.
+  const tracked = (
+    await db.prepare("SELECT id, text, reading, gloss, hook, kind FROM items WHERE kind IN ('produce', 'incidental')").all<{
+      id: string;
+      text: string;
+      reading: string;
+      gloss: string;
+      hook: string;
+      kind: string;
+    }>()
+  ).results;
+  const wordList = [
+    ...[...graded.values()].filter((g) => g.target.kind === "produce" || g.target.kind === "form").map((g) => ({ id: g.target.id, word: g.target.text, reading: g.target.reading })),
+    ...tracked.filter((r) => !graded.has(r.id)).map((r) => ({ id: r.id, word: r.text, reading: r.reading, strict: true })),
+  ];
+  const usage = countUsage(s.history, wordList, review.corrections ?? [], review.offbase ?? []);
+  let extra = 0;
+  for (const r of tracked) {
+    const u = usage.get(r.id);
+    if (graded.has(r.id) || !u || extra >= 30) continue;
+    extra++;
+    graded.set(r.id, {
+      target: { id: r.id, kind: "produce", text: r.text, reading: r.reading, gloss: r.gloss, hook: r.hook, review: true },
+      outcome: null, // no grade: familiarity and box follow the counts alone
+    });
   }
 
   const ids = [...graded.keys()];
@@ -306,7 +363,7 @@ export async function saveReview(
   for (let i = 0; i < ids.length; i += 50) {
     const chunk = ids.slice(i, i + 50);
     const rows = await db.prepare(
-      `SELECT id, box, hard, hard_streak, due FROM items WHERE id IN (${chunk.map((_, j) => `?${j + 1}`).join(",")})`,
+      `SELECT id, box, due, familiarity FROM items WHERE id IN (${chunk.map((_, j) => `?${j + 1}`).join(",")})`,
     )
       .bind(...chunk)
       .all<ItemRow>();
@@ -316,44 +373,53 @@ export async function saveReview(
   const now = new Date().toISOString();
   const stmts: D1PreparedStatement[] = [];
   const moves: Move[] = [];
-  for (const [id, { target, outcome }] of graded) {
+  for (const [id, { target, outcome: graderOutcome }] of graded) {
     const row = existing.get(id) ?? null;
+    const u = usage.get(id) ?? NO_USAGE;
+    // The grader's outcome when there is one; otherwise what the counts say. A grader's not_used loses to
+    // a use it missed (the transcript is the evidence).
+    const outcome = (graderOutcome && graderOutcome !== "not_used" ? graderOutcome : outcomeFromUsage(u)) ?? graderOutcome;
     // A target that never came up: new scene words still enter the pool (box 1), known ones are left alone.
-    if (outcome === "not_used") {
+    if (!outcome || outcome === "not_used") {
       if (!row && target.kind === "produce" && !target.review) {
         stmts.push(
           db.prepare(
-            "INSERT INTO items (id, kind, text, reading, gloss, box, due, hook, hook_source) VALUES (?1, 'produce', ?2, ?3, ?4, 1, ?5, ?6, ?7)",
-          ).bind(id, target.text, target.reading, target.gloss, addDays(today, 1), target.hook, target.hook ? "starter" : ""),
+            "INSERT INTO items (id, kind, text, reading, gloss, box, due, hook, hook_source, familiarity) VALUES (?1, 'produce', ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8)",
+          ).bind(id, target.text, target.reading, target.gloss, addDays(today, 1), target.hook, target.hook ? "starter" : "", startFamiliarity(VOCAB[target.text]?.[7])),
         );
       }
       continue;
     }
-    const { box, hard, streak } = schedule(row, outcome, today);
+    const box = schedule(row, outcome, today);
+    const fam = nextFamiliarity(row?.familiarity ?? (target.kind === "form" ? null : startFamiliarity(VOCAB[target.text]?.[7])), outcome, u);
+    const hard = isHard(fam);
     const due = addDays(today, intervalDays(box, hard));
-    const counter = COUNTER[outcome];
+    const counter = COUNTER[outcome as Outcome];
     const kind = id.startsWith("w:") ? "incidental" : target.kind;
     stmts.push(
       db.prepare(
-        `INSERT INTO items (id, kind, text, reading, gloss, box, hard, hard_streak, due, last_seen, hook, hook_source, seen${counter ? `, ${counter}` : ""})
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 1${counter ? ", 1" : ""})
-         ON CONFLICT(id) DO UPDATE SET box = ?6, hard = ?7, hard_streak = ?8, due = ?9, last_seen = ?10, seen = seen + 1${
-           counter ? `, ${counter} = ${counter} + 1` : ""
-         }`,
-      ).bind(id, kind, target.text, target.reading, target.gloss, box, hard ? 1 : 0, streak, due, today, target.hook, target.hook ? "starter" : ""),
+        `INSERT INTO items (id, kind, text, reading, gloss, box, hard, due, last_seen, hook, hook_source, seen, familiarity, uses, slips, asks, last_outcome, heard, missed${counter ? `, ${counter}` : ""})
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, 1, ?12, ?13, ?14, ?15, ?16, ?17, ?18${counter ? ", 1" : ""})
+         ON CONFLICT(id) DO UPDATE SET box = ?6, hard = ?7, due = ?8, last_seen = ?9, seen = seen + 1, familiarity = ?12,
+           uses = uses + ?13, slips = slips + ?14, asks = asks + ?15, last_outcome = ?16, heard = heard + ?17, missed = missed + ?18${
+             counter ? `, ${counter} = ${counter} + 1` : ""
+           }`,
+      ).bind(id, kind, target.text, target.reading, target.gloss, box, hard ? 1 : 0, due, today, target.hook, target.hook ? "starter" : "", fam, u.uses, u.slips, u.asks, outcome, u.heard, u.missed),
       db.prepare(
-        "INSERT INTO item_events (item_id, session_id, event, box_before, box_after, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-      ).bind(id, sessionId, outcome, row?.box ?? null, box, now),
+        `INSERT INTO item_events (item_id, session_id, event, box_before, box_after, created, familiarity_before, familiarity_after, detail)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`,
+      ).bind(id, sessionId, graderOutcome && graderOutcome !== "not_used" ? outcome : `seen_${outcome}`, row?.box ?? null, box, now, row?.familiarity ?? null, fam, JSON.stringify(u)),
     );
-    moves.push({ id, text: target.text, kind, outcome, from: row?.box ?? null, to: box, hard });
+    moves.push({ id, text: target.text, kind, outcome: outcome as Outcome, from: row?.box ?? null, to: box, hard, famFrom: row?.familiarity ?? null, famTo: fam, usage: u });
   }
 
-  // 3. Scene tier (§7a): ≤1 significant correction and ≥80% of the scene's produce words used.
+  // 3. Scene tier (§7a): ≤1 significant correction and ≥80% of the scene's produce words used. Workshops
+  // have no tier; the same count tells how many workshop words came up.
   const allCorrections = [...(prevReview?.corrections ?? []), ...(review.corrections ?? [])];
   const significant = allCorrections.filter((c) => c.kind === "significant").length;
   const USED = ["confident", "helped", "corrected_simple"];
   const prevOutcome = new Map((prevReview?.items ?? []).map((i) => [i.id, i.outcome as string]));
-  const used = scene.produce.filter(
+  const used = produceTargets.filter(
     (w) => USED.includes(graded.get(w.id)?.outcome ?? "") || USED.includes(prevOutcome.get(w.id) ?? ""),
   ).length;
   // Saved as one review for the whole session: newer outcomes win, except a not_used one.
@@ -363,18 +429,23 @@ export async function saveReview(
           ...prevReview.items.filter((i) => !review.items.some((n) => n.id === i.id && n.outcome !== "not_used")),
           ...review.items.filter((n) => n.outcome !== "not_used" || !prevOutcome.has(n.id)),
         ],
+        forms: [...(prevReview.forms ?? []), ...(review.forms ?? [])],
         incidental: [...(prevReview.incidental ?? []), ...(review.incidental ?? [])],
         corrections: allCorrections,
         summary_en: review.summary_en,
         remember: review.remember,
       }
     : review;
-  const tierPassed = significant <= 1 && used >= Math.ceil(scene.produce.length * 0.8);
+  const tierPassed = scene !== null && significant <= 1 && used >= Math.ceil(produceTargets.length * 0.8);
+  if (scene) {
+    stmts.push(
+      db.prepare(
+        `INSERT INTO scene_progress (scene_id, tier_reached, runs, last_run) VALUES (?1, ?2, 1, ?3)
+         ON CONFLICT(scene_id) DO UPDATE SET runs = runs + ?4, last_run = ?3, tier_reached = MAX(tier_reached, ?2)`,
+      ).bind(scene.id, tierPassed ? plan.tier : 0, today, prev ? 0 : 1),
+    );
+  }
   stmts.push(
-    db.prepare(
-      `INSERT INTO scene_progress (scene_id, tier_reached, runs, last_run) VALUES (?1, ?2, 1, ?3)
-       ON CONFLICT(scene_id) DO UPDATE SET runs = runs + ?4, last_run = ?3, tier_reached = MAX(tier_reached, ?2)`,
-    ).bind(scene.id, tierPassed ? plan.tier : 0, today, prev ? 0 : 1),
     db.prepare(
       `INSERT OR REPLACE INTO sessions (id, started, ended, scene_id, tier, twist, model, turns, tier_passed, summary_en, plan_json, review_json, transcript_json)
        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
@@ -382,7 +453,7 @@ export async function saveReview(
       sessionId,
       started,
       now,
-      scene.id,
+      scene?.id ?? WORKSHOP,
       plan.tier,
       plan.twist,
       s.model,
@@ -397,11 +468,12 @@ export async function saveReview(
   await db.batch(stmts);
 
   return {
-    sceneId: scene.id,
+    kind: plan.kind,
+    sceneId: scene?.id ?? WORKSHOP,
     tier: plan.tier,
     tierPassed,
     produceUsed: used,
-    produceTotal: scene.produce.length,
+    produceTotal: produceTargets.length,
     summary_en: review.summary_en,
     remember: review.remember ?? [],
     corrections: review.corrections ?? [],
