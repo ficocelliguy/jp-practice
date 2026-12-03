@@ -228,3 +228,39 @@ span.tile { background: transparent; border-style: dashed; }
 .tile-meaning { font-size: 0.68rem; color: var(--muted); line-height: 1.2; text-align: center; overflow-wrap: anywhere; }
 .tile-radical { border-color: var(--teacher); border-style: solid; }
 .tile-radical .tile-meaning::after { content: " · radical"; color: var(--teacher); }
+
+/* ---------- lesson card ---------- */
+.lesson-card[hidden] { display: none; }
+.lesson-card {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  background: var(--panel);
+  border-radius: 12px;
+}
+.lesson-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#lesson-title { font-size: 1.3rem; font-weight: 600; }
+.tier-chip { font-size: 0.8rem; color: var(--teacher); white-space: nowrap; }
+#lesson-change summary { color: var(--muted); font-size: 0.85rem; cursor: pointer; }
+#lesson-change label { display: grid; gap: 4px; margin-top: 8px; font-size: 0.9rem; }
+#lesson-change select { font: inherit; padding: 6px; background: var(--bg); color: var(--text); border: 1px solid #333842; border-radius: 6px; }
+
+/* ---------- wrap-up card ---------- */
+.wrapup {
+  padding: 14px 16px;
+  background: var(--panel);
+  border-left: 3px solid var(--teacher);
+  border-radius: 12px;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.wrapup h3 { margin: 0 0 6px; font-size: 1.15rem; }
+.wrapup h4 { margin: 14px 0 4px; font-size: 0.8rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.wrapup p { margin: 6px 0; }
+.wrapup ul { margin: 0; padding-left: 1.1em; }
+.wrapup li { margin: 4px 0; }
+.wrapup .ja { font-size: 1.15rem; }
+.wrapup s { color: var(--muted); }
+.wrapup li.big .ja { color: var(--repeat); }
+.wrapup .tier { color: var(--muted); }
+.wrapup .tier.ok { color: var(--listening); }

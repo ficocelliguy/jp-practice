@@ -33,6 +33,9 @@ for (const s of scenes) {
   if (ids.has(s.id)) errors.push(`${where}: duplicate id ${s.id}`);
   ids.add(s.id);
   if (!["scene", "chat"].includes(s.type)) errors.push(`${where}: type must be scene or chat`);
+  // An unquoted "label: text" list item parses as a map; it has to be a string.
+  for (const k of ["flow", "twists", "smalltalk", "recognize", "produce"])
+    (s[k] ?? []).forEach((v, i) => typeof v !== "string" && errors.push(`${where}: ${k}[${i}] isn't a string (quote it): ${JSON.stringify(v)}`));
 
   for (const p of s.patterns ?? []) if (!patternById.has(p)) errors.push(`${where}: unknown pattern ${p}`);
   if (!(s.patterns ?? []).some((p) => patternById.get(p)?.rung)) warnings.push(`${where}: no ladder pattern`);

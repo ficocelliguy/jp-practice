@@ -27,7 +27,7 @@ flow:
   - the learner asks for a towel (room number)
   - Wi-Fi password
   - the air conditioner is broken; the room is cold
-  - next day: leave luggage after check-out; when will you be back?
+  - "next day: leave luggage after check-out; when will you be back?"
   - thanks
 
 twists:

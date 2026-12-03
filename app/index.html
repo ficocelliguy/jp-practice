@@ -28,6 +28,25 @@
       </div>
       <div id="latency" class="muted">stop talking → voice: –</div>
 
+      <section id="lesson" class="lesson-card" hidden>
+        <div class="lesson-head"><span id="lesson-title" lang="ja"></span><span id="lesson-tier" class="tier-chip"></span></div>
+        <div id="lesson-sub" class="muted"></div>
+        <div id="lesson-review" class="muted"></div>
+        <details id="lesson-change">
+          <summary>Change lesson</summary>
+          <label>Scene <select id="scene-select"></select></label>
+          <label
+            >Tier
+            <select id="tier-select">
+              <option value="">Auto</option>
+              <option value="1">1 · guided</option>
+              <option value="2">2 · natural</option>
+              <option value="3">3 · real (with a twist)</option>
+            </select>
+          </label>
+        </details>
+      </section>
+
       <section id="transcript" aria-label="Conversation"></section>
 
     </main>

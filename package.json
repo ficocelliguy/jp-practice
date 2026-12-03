@@ -3,11 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "vocab": "node pipeline/build-vocab.mjs && node pipeline/check-scenes.mjs",
+    "vocab": "node pipeline/build-vocab.mjs && node pipeline/build-scenes.mjs && node pipeline/check-scenes.mjs",
     "build": "vite build",
     "dev": "vite build && wrangler dev",
     "deploy": "vite build && wrangler deploy",
-    "typecheck": "tsc -p app && tsc -p worker"
+    "typecheck": "tsc -p app && tsc -p worker",
+    "scenes": "node pipeline/build-scenes.mjs && node pipeline/check-scenes.mjs",
+    "migrate": "wrangler d1 migrations apply jp-practice --remote"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",

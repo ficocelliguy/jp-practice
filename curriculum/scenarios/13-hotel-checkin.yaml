@@ -27,7 +27,7 @@ flow:
   - greeting; the learner says they have a reservation and gives their name
   - passport; fill in the form
   - number of nights; room floor and number
-  - breakfast: what time, where
+  - "breakfast: what time, where"
   - check-out time; key; thanks
 
 twists:

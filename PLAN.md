@@ -311,7 +311,13 @@ offers, and whether Haiku's Japanese is good enough (a few Sonnet turns for comp
 streaming with partner/teacher voices, feedback rules, 5 hand-written scenarios, transcript with furigana,
 Cloudflare Access, deploy.
 
-**Phase 2 — Learning loop.** Data pipeline, tap-lookup + kanji parts, D1 persistence, Leitner picker,
+**Phase 2 — Learning loop.** *2a built:* scene-driven prompts (fixed rules + per-session Lesson block from
+`curriculum/scenes.json`), lesson picker (`/api/lesson/plan`: next scene / replay / chat rotation, tier, due
+review words as warm-up and cameos), end-of-session grading (`/api/session/end`, `prompts/review.md`; one Haiku
+call per session instead of per-turn events), Leitner scheduling in D1 (`items`, `item_events`, `sessions`,
+`scene_progress`), wrap-up card, scene/tier menu, 次 = next scene. *Still to do:* My words screen, export/import,
+"note to teacher", workshops (§3b of CURRICULUM.md), quick-check warm-up, verb-form tracking, partner voice by
+scene gender. Original scope: Data pipeline, tap-lookup + kanji parts, D1 persistence, Leitner picker,
 wrap-up screen, export/import, "note to teacher", ~30 scenarios.
 
 **Phase 3 — Polish.** Audio-only car mode, streak/stats view, any §12 upgrades.

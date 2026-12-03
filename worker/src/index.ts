@@ -1,6 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import partnerPrompt from "../../prompts/partner.md";
 import annotatePrompt from "../../prompts/annotate.md";
+import { SCENES, isDay, lessonBlock, parsePlan, pickLesson } from "./lesson";
+import { handleSessionEnd } from "./review";
 
 interface Env {
   ANTHROPIC_API_KEY: string;
@@ -37,6 +39,8 @@ export default {
     if (url.pathname === "/api/tts" && req.method === "POST") return handleTts(req, env);
     if (url.pathname === "/api/tts/voices") return handleVoices(env);
     if (url.pathname === "/api/tts/usage") return json(await ttsUsage(env));
+    if (url.pathname === "/api/lesson/plan" && req.method === "POST") return handlePlan(req, env);
+    if (url.pathname === "/api/session/end" && req.method === "POST") return handleSessionEnd(req, env);
     return json({ error: "not_found" }, 404);
   },
 } satisfies ExportedHandler<Env>;
@@ -75,7 +79,7 @@ function parseHistory(raw: unknown): Turn[] | null {
 }
 
 async function handleTurn(req: Request, env: Env): Promise<Response> {
-  let body: { model?: string; history?: unknown };
+  let body: { model?: string; history?: unknown; plan?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -83,6 +87,8 @@ async function handleTurn(req: Request, env: Env): Promise<Response> {
   }
   const history = parseHistory(body.history);
   if (!history) return json({ error: "bad_history" }, 400);
+  const plan = parsePlan(body.plan);
+  if (!plan) return json({ error: "bad_plan" }, 400);
   const modelKey: ModelKey = body.model === "sonnet" ? "sonnet" : "haiku";
 
   const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
@@ -91,7 +97,11 @@ async function handleTurn(req: Request, env: Env): Promise<Response> {
   const base = {
     model: MODELS[modelKey],
     max_tokens: MAX_TOKENS,
-    system: [{ type: "text" as const, text: partnerPrompt, cache_control: { type: "ephemeral" as const } }],
+    // Fixed rules first and the session's Lesson block after, so the rules stay a stable cache prefix.
+    system: [
+      { type: "text" as const, text: partnerPrompt, cache_control: { type: "ephemeral" as const } },
+      { type: "text" as const, text: lessonBlock(plan), cache_control: { type: "ephemeral" as const } },
+    ],
     messages: history,
     output_config: { effort: "low" as const },
   };
@@ -149,6 +159,40 @@ async function handleTurn(req: Request, env: Env): Promise<Response> {
   return new Response(out, {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
   });
+}
+
+// ---------- lesson plans ----------
+/** Body: {today, sceneId?, tier?, exclude?}. Returns the plan plus the scene list for the app's menu. */
+async function handlePlan(req: Request, env: Env): Promise<Response> {
+  let body: { today?: unknown; sceneId?: unknown; tier?: unknown; exclude?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const today = isDay(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+  const plan = await pickLesson(env.DB, {
+    today,
+    sceneId: typeof body.sceneId === "string" ? body.sceneId : undefined,
+    tier: typeof body.tier === "number" ? body.tier : undefined,
+    exclude: typeof body.exclude === "string" ? body.exclude : undefined,
+  });
+  const progress = (
+    await env.DB.prepare("SELECT scene_id, tier_reached, runs FROM scene_progress").all<{ scene_id: string; tier_reached: number; runs: number }>()
+  ).results;
+  const byId = new Map(progress.map((p) => [p.scene_id, p]));
+  const scenes = SCENES.map((s) => ({
+    id: s.id,
+    type: s.type,
+    stage: s.stage,
+    title: s.title,
+    title_en: s.title_en,
+    role: s.partner.role,
+    goal_en: s.goal_en,
+    tierReached: byId.get(s.id)?.tier_reached ?? 0,
+    runs: byId.get(s.id)?.runs ?? 0,
+  }));
+  return json({ plan, scenes });
 }
 
 // ---------- word annotations (furigana + tap-to-look-up) ----------

@@ -7,6 +7,7 @@ import { Speaker, defaultCloudChoice, loadCloudVoices, loadVoices, type CloudVoi
 import { Recorder, toWav16k } from "./recorder";
 import { streamTurn, type LineTag, type Message, type TurnTimings } from "./turn";
 import { LookupSheet, annotate, renderPlain, renderTokens, type Token } from "./lookup";
+import { LessonCard, endSession, fetchPlan, localDay, renderWrapup, type LessonPlan, type SceneInfo } from "./lesson";
 
 // ---------- settings ----------
 interface Settings {
@@ -77,6 +78,11 @@ let restartTimes: number[] = [];
 let abortCtl: AbortController | null = null;
 let streaming = false; // a reply is still arriving
 let wakeLock: WakeLockSentinel | null = null;
+// The lesson the next Start will run, and the one running now (its own copy: 次 swaps the plan mid-run).
+let plan: LessonPlan | null = null;
+let planPicked = false; // chosen in the menu rather than by the picker
+let scenes: SceneInfo[] = [];
+let session: { id: string; started: string; plan: LessonPlan } | null = null;
 interface TurnLog {
   n: number;
   model: string;
@@ -342,6 +348,11 @@ function handleCommand(heard: string): boolean {
     pause("一時停止しました");
     return true;
   }
+  if (/^(次|つぎ|次の場面|つぎのばめん|次へ|next)$/.test(t)) {
+    addLine("you", heard);
+    void nextScene();
+    return true;
+  }
   if (/^(終わり|おわり|終わります|おわります|おしまい|finish)$/.test(t)) {
     addLine("you", heard);
     sendTurn("[WRAPUP]", "");
@@ -396,7 +407,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   try {
     await streamTurn(
       history,
-      { model: settings.model, passcode: settings.passcode, signal: abortCtl.signal },
+      { model: settings.model, passcode: settings.passcode, signal: abortCtl.signal, plan: session?.plan ?? plan },
       (tag: LineTag, text: string) => {
         if (tag === "META") {
           try {
@@ -465,11 +476,79 @@ async function start() {
   }
   speaker.unlock(); // inside the tap gesture
   await requestWakeLock();
+  transcriptEl.replaceChildren();
+  if (!plan) await loadPlan();
+  if (!plan) return note("Couldn't load today's lesson; check the passcode and connection.");
+  beginScene(plan);
+}
+
+function beginScene(p: LessonPlan) {
+  session = { id: crypto.randomUUID(), started: new Date().toISOString(), plan: p };
+  lessonCard.setEnabled(false);
   history = [];
   lastReply = [];
-  transcriptEl.replaceChildren();
   nudged = false;
   sendTurn("[START]", "");
+}
+
+/** 次: grade the scene so far (in the background) and go straight into the next one, no tap needed. */
+async function nextScene() {
+  listener.abort();
+  recorder.discard();
+  setState("thinking");
+  const current = session?.plan.sceneId;
+  void finishSession();
+  planPicked = false;
+  await loadPlan({ exclude: current });
+  if (state !== "thinking") return; // stopped meanwhile
+  if (!plan) return pause("次の場面を読み込めませんでした");
+  beginScene(plan);
+}
+
+/** Load the plan for the next Start (picker's choice unless opts name a scene or tier). */
+async function loadPlan(opts: { sceneId?: string; tier?: number; exclude?: string } = {}) {
+  if (!settings.passcode) return;
+  try {
+    const r = await fetchPlan(settings.passcode, opts);
+    plan = r.plan;
+    scenes = r.scenes;
+    planPicked = Boolean(opts.sceneId);
+    lessonCard.render(plan, scenes, planPicked);
+  } catch (e) {
+    note(`Lesson plan: ${(e as Error).message}`);
+  }
+}
+
+const lessonCard = new LessonCard((opts) => void loadPlan(opts));
+
+/** Grade the session that just ended, save it, and show the wrap-up card. Runs once per session. */
+async function finishSession() {
+  const s = session;
+  session = null;
+  lessonCard.setEnabled(true);
+  if (!s) return;
+  const spoken = history.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$/.test(t.content));
+  if (spoken.length < 2) return;
+  const pending = document.createElement("div");
+  pending.className = "line line-note";
+  pending.textContent = "Grading this session…";
+  transcriptEl.append(pending);
+  try {
+    const r = await endSession(settings.passcode, {
+      sessionId: s.id,
+      plan: s.plan,
+      history: [...history],
+      started: s.started,
+      today: localDay(),
+      model: settings.model,
+    });
+    if ("skipped" in r) pending.remove();
+    else pending.replaceWith(renderWrapup(r, scenes));
+  } catch (e) {
+    pending.textContent = `Couldn't save this session: ${(e as Error).message}`;
+  }
+  // Ready for next time, unless a new scene has already started.
+  if (!session && !planPicked) void loadPlan();
 }
 
 function pause(reason: string) {
@@ -534,6 +613,7 @@ function stop(reason?: string) {
   wakeLock = null;
   setState("idle");
   if (reason) note(reason);
+  void finishSession();
 }
 
 pauseBtn.addEventListener("click", hold);
@@ -568,8 +648,13 @@ function addLine(kind: string, text: string) {
   row.className = `line line-${kind}`;
   const who = document.createElement("span");
   who.className = "who";
-  const name = NAME_TOKENS[kind];
-  if (name) {
+  const role = kind === "P" ? scenes.find((x) => x.id === (session?.plan ?? plan)?.sceneId)?.role : undefined;
+  const name = role && role !== "店員" ? undefined : NAME_TOKENS[kind];
+  if (role && !name) {
+    who.lang = "ja";
+    renderPlain(who, role);
+    pendingAnnotations.push({ el: who, text: role });
+  } else if (name) {
     who.lang = "ja";
     renderTokens(who, name.s, [name]);
   } else who.textContent = LABEL[kind] ?? kind;
@@ -685,9 +770,9 @@ function syncSettingsForm() {
   $("rate-value").textContent = settings.rate.toFixed(2);
   $("patience-value").textContent = `${(settings.patienceMs / 1000).toFixed(1)}s`;
 }
+let passcodeTimer: number | undefined;
 form.addEventListener("input", () => {
   const f = new FormData(form);
-  settings.passcode = String(f.get("passcode") ?? "");
   settings.model = f.get("model") === "sonnet" ? "sonnet" : "haiku";
   settings.patienceMs = Number(f.get("patienceMs"));
   settings.rate = Number(f.get("rate"));
@@ -706,7 +791,14 @@ form.addEventListener("input", () => {
   applyVoiceSettings();
   saveSettings();
   syncSettingsForm();
-  if (passcodeChanged) refreshCloudVoices();
+  if (passcodeChanged) {
+    // Typing fires per keystroke: wait until it settles.
+    clearTimeout(passcodeTimer);
+    passcodeTimer = window.setTimeout(() => {
+      refreshCloudVoices();
+      void loadPlan();
+    }, 800);
+  }
 });
 
 // Picking a voice plays a short sample in it (not mid-lesson, where the mic would hear it).
@@ -823,4 +915,5 @@ for (const id of ["start", "test-voices"]) {
 syncSettingsForm();
 renderLog();
 setState("idle");
+void loadPlan();
 if (!sttSupported()) note("Speech recognition is not available in this browser. Use Chrome on Android.");

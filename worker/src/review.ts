@@ -1,0 +1,369 @@
+// End of a session: grade the transcript (one Haiku call), move tracked items through the Leitner boxes,
+// update the scene's tier, and save the session (CURRICULUM.md §5, §7).
+
+import Anthropic from "@anthropic-ai/sdk";
+import reviewPrompt from "../../prompts/review.md";
+import vocabIndex from "../../curriculum/vocab-index.json";
+import { PATTERNS, addDays, getScene, intervalDays, isDay, parsePlan, type LessonPlan } from "./lesson";
+
+const PRODUCE_OUTCOMES = [
+  "confident",
+  "helped",
+  "corrected_simple",
+  "corrected_significant",
+  "failed_repeat",
+  "asked",
+  "avoided",
+  "not_used",
+] as const;
+const RECOGNIZE_OUTCOMES = ["understood", "misunderstood"] as const;
+type Outcome = (typeof PRODUCE_OUTCOMES)[number] | (typeof RECOGNIZE_OUTCOMES)[number];
+
+const str = { type: "string" };
+const REVIEW_SCHEMA = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { id: str, outcome: { type: "string", enum: [...PRODUCE_OUTCOMES, ...RECOGNIZE_OUTCOMES] } },
+        required: ["id", "outcome"],
+        additionalProperties: false,
+      },
+    },
+    incidental: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { word: str, reading: str, gloss: str, outcome: { type: "string", enum: ["confident", "corrected_simple", "corrected_significant", "asked"] } },
+        required: ["word", "reading", "gloss", "outcome"],
+        additionalProperties: false,
+      },
+    },
+    corrections: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { said: str, correct: str, kind: { type: "string", enum: ["simple", "significant"] }, note_en: str },
+        required: ["said", "correct", "kind", "note_en"],
+        additionalProperties: false,
+      },
+    },
+    summary_en: str,
+    remember: {
+      type: "array",
+      items: { type: "object", properties: { ja: str, en: str }, required: ["ja", "en"], additionalProperties: false },
+    },
+  },
+  required: ["items", "incidental", "corrections", "summary_en", "remember"],
+  additionalProperties: false,
+};
+
+export interface Review {
+  items: { id: string; outcome: Outcome }[];
+  incidental: { word: string; reading: string; gloss: string; outcome: Outcome }[];
+  corrections: { said: string; correct: string; kind: "simple" | "significant"; note_en: string }[];
+  summary_en: string;
+  remember: { ja: string; en: string }[];
+}
+
+interface Target {
+  id: string;
+  kind: "produce" | "pattern" | "recognize";
+  text: string;
+  reading: string;
+  gloss: string;
+  hook: string;
+  /** warm-up/cameo items were picked because they were due */
+  review: boolean;
+}
+
+function targetsFor(plan: LessonPlan): Target[] {
+  const s = getScene(plan.sceneId)!;
+  const out: Target[] = [];
+  const seen = new Set<string>();
+  const add = (t: Target) => !seen.has(t.id) && (seen.add(t.id), out.push(t));
+  for (const w of s.produce) add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: false });
+  for (const w of [...plan.warmup, ...plan.cameos])
+    add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: true });
+  for (const id of s.patterns) {
+    const p = PATTERNS[id];
+    if (p) add({ id: `p:${id}`, kind: "pattern", text: p.frame, reading: "", gloss: p.en, hook: "", review: false });
+  }
+  for (const r of s.recognize) add({ id: `r:${r}`, kind: "recognize", text: r, reading: "", gloss: "", hook: "", review: false });
+  return out;
+}
+
+// ---------- scheduling ----------
+interface ItemRow {
+  id: string;
+  box: number;
+  hard: number;
+  hard_streak: number;
+  due: string;
+}
+interface Move {
+  id: string;
+  text: string;
+  kind: string;
+  outcome: Outcome;
+  from: number | null; // null = new item
+  to: number;
+  hard: boolean;
+}
+
+/** Leitner rules from CURRICULUM.md §5. Returns the new box, hard flag and streak. */
+function schedule(row: ItemRow | null, outcome: Outcome, today: string) {
+  if (!row) {
+    // First time seen: placement-style start (§7a).
+    const box = { confident: 4, understood: 3, helped: 2 }[outcome as string] ?? 1;
+    const hard = outcome === "corrected_significant" || outcome === "failed_repeat";
+    return { box, hard, streak: 0 };
+  }
+  let { box } = row;
+  let hard = Boolean(row.hard);
+  let streak = row.hard_streak;
+  const wasDue = row.due <= today;
+  const drop = (n: number) => {
+    const to = Math.max(0, box - n);
+    box = row.box === 6 ? Math.max(3, to) : to; // one slip after a month isn't never knowing it
+  };
+  switch (outcome) {
+    case "confident":
+      box = Math.min(6, box + (wasDue && box >= 2 ? 2 : 1));
+      if (hard && ++streak >= 3) (hard = false), (streak = 0);
+      break;
+    case "understood":
+      box = Math.min(6, box + 1);
+      break;
+    case "helped":
+      break; // due date moves out, box stays
+    case "corrected_simple":
+    case "avoided":
+      drop(1);
+      break;
+    case "corrected_significant":
+      drop(2);
+      (hard = true), (streak = 0);
+      break;
+    case "failed_repeat":
+      box = row.box === 6 ? 3 : 0;
+      (hard = true), (streak = 0);
+      break;
+    case "asked":
+    case "misunderstood":
+      drop(2);
+      break;
+    default:
+      break;
+  }
+  return { box, hard, streak };
+}
+
+const COUNTER: Partial<Record<Outcome, string>> = {
+  confident: "confident",
+  understood: "confident",
+  helped: "helped",
+  corrected_simple: "corrected",
+  corrected_significant: "corrected",
+  failed_repeat: "corrected",
+  asked: "asked",
+  misunderstood: "misunderstood",
+};
+
+// ---------- the endpoint ----------
+export type Turn = { role: "user" | "assistant"; content: string };
+const MODEL = "claude-haiku-5-5";
+
+export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: string; DB: D1Database }): Promise<Response> {
+  let body: { sessionId?: unknown; plan?: unknown; history?: unknown; started?: unknown; today?: unknown; model?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const plan = parsePlan(body.plan);
+  const sessionId = typeof body.sessionId === "string" && /^[\w-]{8,64}$/.test(body.sessionId) ? body.sessionId : "";
+  const history = Array.isArray(body.history)
+    ? (body.history as Turn[])
+        .filter((t) => t && (t.role === "user" || t.role === "assistant") && typeof t.content === "string")
+        .slice(-200)
+        .map((t) => ({ role: t.role, content: t.content.slice(0, 2000) }))
+    : [];
+  if (!plan || !sessionId || !history.length) return json({ error: "bad_request" }, 400);
+  const today = isDay(body.today) ? body.today : new Date().toISOString().slice(0, 10);
+  const started = typeof body.started === "string" ? body.started.slice(0, 40) : new Date().toISOString();
+  const learnerTurns = history.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$/.test(t.content)).length;
+  if (learnerTurns < 2) return json({ skipped: "too_short", learnerTurns });
+
+  const targets = targetsFor(plan);
+  const transcript = history.map((t) => (t.role === "user" ? `LEARNER: ${t.content}` : t.content)).join("\n");
+
+  // 1. Grade.
+  let review: Review;
+  try {
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const msg = await client.messages.create({
+      model: MODEL,
+      max_tokens: 4000,
+      system: [{ type: "text", text: reviewPrompt, cache_control: { type: "ephemeral" } }],
+      messages: [
+        {
+          role: "user",
+          content: JSON.stringify({ transcript, targets: targets.map(({ id, kind, text }) => ({ id, kind, text })) }),
+        },
+      ],
+      thinking: { type: "disabled" },
+      output_config: { effort: "low", format: { type: "json_schema", schema: REVIEW_SCHEMA } },
+    });
+    if (msg.stop_reason !== "end_turn") return json({ error: `review stopped: ${msg.stop_reason}` }, 502);
+    review = JSON.parse(msg.content.map((b) => (b.type === "text" ? b.text : "")).join("")) as Review;
+  } catch (err) {
+    const m = err instanceof Anthropic.APIError ? `${err.status ?? ""} ${err.message}` : (err as Error)?.message ?? "error";
+    return json({ error: m.replace(/\s+/g, " ").slice(0, 300) }, 502);
+  }
+
+  return json(
+    await saveReview(env.DB, review, {
+      sessionId,
+      plan,
+      history,
+      started,
+      today,
+      learnerTurns,
+      model: typeof body.model === "string" ? body.model.slice(0, 20) : "",
+    }),
+  );
+}
+
+/** Apply a graded review: Leitner updates, item events, scene tier, and the session row. */
+export async function saveReview(
+  db: D1Database,
+  review: Review,
+  s: { sessionId: string; plan: LessonPlan; history: Turn[]; started: string; today: string; learnerTurns: number; model: string },
+) {
+  const { sessionId, plan, history, started, today, learnerTurns } = s;
+  const scene = getScene(plan.sceneId)!;
+  const targets = targetsFor(plan);
+  // 2. Schedule. Only outcomes for known targets count; recognize outcomes only for recognize targets.
+  const byId = new Map(targets.map((t) => [t.id, t]));
+  const graded = new Map<string, { target: Target; outcome: Outcome }>();
+  for (const g of review.items ?? []) {
+    const target = byId.get(g.id);
+    if (!target) continue;
+    const isRec = (RECOGNIZE_OUTCOMES as readonly string[]).includes(g.outcome);
+    if (isRec !== (target.kind === "recognize")) continue;
+    graded.set(g.id, { target, outcome: g.outcome });
+  }
+  // Scene words that never came up still enter the review pool.
+  for (const t of targets) if (t.kind === "produce" && !t.review && !graded.has(t.id)) graded.set(t.id, { target: t, outcome: "not_used" });
+  // Words picked up along the way: dictionary words keep their dictionary id; others get 'w:<word>'.
+  const index = vocabIndex as unknown as Record<string, [string, string, string, string]>;
+  for (const w of (review.incidental ?? []).slice(0, 8)) {
+    if (!w.word || targets.some((t) => t.text === w.word)) continue;
+    const dict = index[w.word];
+    const target: Target = dict
+      ? { id: dict[0], kind: "produce", text: w.word, reading: dict[1], gloss: dict[2], hook: dict[3], review: false }
+      : { id: `w:${w.word.slice(0, 40)}`, kind: "produce", text: w.word.slice(0, 40), reading: w.reading.slice(0, 40), gloss: w.gloss.slice(0, 80), hook: "", review: false };
+    if (!graded.has(target.id)) graded.set(target.id, { target, outcome: w.outcome });
+  }
+
+  const ids = [...graded.keys()];
+  const existing = new Map<string, ItemRow>();
+  for (let i = 0; i < ids.length; i += 50) {
+    const chunk = ids.slice(i, i + 50);
+    const rows = await db.prepare(
+      `SELECT id, box, hard, hard_streak, due FROM items WHERE id IN (${chunk.map((_, j) => `?${j + 1}`).join(",")})`,
+    )
+      .bind(...chunk)
+      .all<ItemRow>();
+    for (const r of rows.results) existing.set(r.id, r);
+  }
+
+  const now = new Date().toISOString();
+  const stmts: D1PreparedStatement[] = [];
+  const moves: Move[] = [];
+  for (const [id, { target, outcome }] of graded) {
+    const row = existing.get(id) ?? null;
+    // A target that never came up: new scene words still enter the pool (box 1), known ones are left alone.
+    if (outcome === "not_used") {
+      if (!row && target.kind === "produce" && !target.review) {
+        stmts.push(
+          db.prepare(
+            "INSERT INTO items (id, kind, text, reading, gloss, box, due, hook, hook_source) VALUES (?1, 'produce', ?2, ?3, ?4, 1, ?5, ?6, ?7)",
+          ).bind(id, target.text, target.reading, target.gloss, addDays(today, 1), target.hook, target.hook ? "starter" : ""),
+        );
+      }
+      continue;
+    }
+    const { box, hard, streak } = schedule(row, outcome, today);
+    const due = addDays(today, intervalDays(box, hard));
+    const counter = COUNTER[outcome];
+    const kind = id.startsWith("w:") ? "incidental" : target.kind;
+    stmts.push(
+      db.prepare(
+        `INSERT INTO items (id, kind, text, reading, gloss, box, hard, hard_streak, due, last_seen, hook, hook_source, seen${counter ? `, ${counter}` : ""})
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, 1${counter ? ", 1" : ""})
+         ON CONFLICT(id) DO UPDATE SET box = ?6, hard = ?7, hard_streak = ?8, due = ?9, last_seen = ?10, seen = seen + 1${
+           counter ? `, ${counter} = ${counter} + 1` : ""
+         }`,
+      ).bind(id, kind, target.text, target.reading, target.gloss, box, hard ? 1 : 0, streak, due, today, target.hook, target.hook ? "starter" : ""),
+      db.prepare(
+        "INSERT INTO item_events (item_id, session_id, event, box_before, box_after, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+      ).bind(id, sessionId, outcome, row?.box ?? null, box, now),
+    );
+    moves.push({ id, text: target.text, kind, outcome, from: row?.box ?? null, to: box, hard });
+  }
+
+  // 3. Scene tier (§7a): ≤1 significant correction and ≥80% of the scene's produce words used.
+  const significant = (review.corrections ?? []).filter((c) => c.kind === "significant").length;
+  const used = scene.produce.filter((w) =>
+    ["confident", "helped", "corrected_simple"].includes(graded.get(w.id)?.outcome ?? ""),
+  ).length;
+  const tierPassed = significant <= 1 && used >= Math.ceil(scene.produce.length * 0.8);
+  stmts.push(
+    db.prepare(
+      `INSERT INTO scene_progress (scene_id, tier_reached, runs, last_run) VALUES (?1, ?2, 1, ?3)
+       ON CONFLICT(scene_id) DO UPDATE SET runs = runs + 1, last_run = ?3, tier_reached = MAX(tier_reached, ?2)`,
+    ).bind(scene.id, tierPassed ? plan.tier : 0, today),
+    db.prepare(
+      `INSERT OR REPLACE INTO sessions (id, started, ended, scene_id, tier, twist, model, turns, tier_passed, summary_en, plan_json, review_json, transcript_json)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)`,
+    ).bind(
+      sessionId,
+      started,
+      now,
+      scene.id,
+      plan.tier,
+      plan.twist,
+      s.model,
+      learnerTurns,
+      tierPassed ? 1 : 0,
+      (review.summary_en ?? "").slice(0, 1000),
+      JSON.stringify(plan),
+      JSON.stringify(review),
+      JSON.stringify(history),
+    ),
+  );
+  await db.batch(stmts);
+
+  return {
+    sceneId: scene.id,
+    tier: plan.tier,
+    tierPassed,
+    produceUsed: used,
+    produceTotal: scene.produce.length,
+    summary_en: review.summary_en,
+    remember: review.remember ?? [],
+    corrections: review.corrections ?? [],
+    moves,
+  };
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json", "cache-control": "no-store" },
+  });
+}

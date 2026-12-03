@@ -70,14 +70,14 @@ export interface TurnTimings {
 
 export async function streamTurn(
   history: Message[],
-  opts: { model: string; passcode: string; signal: AbortSignal },
+  opts: { model: string; passcode: string; signal: AbortSignal; plan: unknown },
   onPiece: (tag: LineTag, text: string) => void,
   timings: TurnTimings,
 ): Promise<void> {
   const res = await fetch("/api/turn", {
     method: "POST",
     headers: { "content-type": "application/json", "x-passcode": opts.passcode },
-    body: JSON.stringify({ model: opts.model, history }),
+    body: JSON.stringify({ model: opts.model, history, plan: opts.plan }),
     signal: opts.signal,
   });
   if (!res.ok || !res.body) {
