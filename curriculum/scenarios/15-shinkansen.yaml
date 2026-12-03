@@ -1,0 +1,42 @@
+id: shinkansen
+type: scene
+stage: 2
+title: 新幹線の指定席
+title_en: Reserving a bullet-train seat
+place: 東京駅のみどりの窓口
+partner:
+  role: 駅員
+  gender: female
+  persona: 五十代の駅員。ゆっくり話して、とても丁寧。
+goal_en: Buy a reserved window seat on a morning shinkansen to Kyoto.
+
+patterns: [made, counters, time-ni, ni-ikitai, mae-ni]
+
+produce: [指定席, 自由席, 窓側, 通路側, 空く, 混む, 早い]
+
+recognize:
+  - 十時三分発の「のぞみ」でよろしいですか
+  - 窓側と通路側、どちらがよろしいですか
+  - あいにく指定席は満席です
+  - 自由席は一号車から三号車です
+  - 五号車の十二番A席です
+
+opening: お次のお客様、どうぞ。
+flow:
+  - the learner says the destination and roughly when (〜時ごろ)
+  - reserved or unreserved; how many people
+  - the train and departure time
+  - window or aisle
+  - price, pay, read back the car and seat number
+
+twists:
+  - 指定席が満席。自由席にするか、次の電車にするか決める。
+  - 大きいスーツケースがあるので、荷物の場所も予約が必要。
+  - 窓側が空いていなくて、通路側だけ。
+  - 帰りの切符も一緒に買うか聞かれる。
+
+smalltalk:
+  - 新幹線は初めてですか。
+  - 京都で何をするんですか。
+
+reviews_from: [ticket, transfer]

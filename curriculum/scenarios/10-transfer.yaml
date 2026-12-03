@@ -1,0 +1,42 @@
+id: transfer
+type: scene
+stage: 2
+title: 乗り換えを聞く
+title_en: Asking about a train transfer
+place: 新宿駅の改札の前
+partner:
+  role: 駅員
+  gender: female
+  persona: 二十代の駅員。とても丁寧で、ゆっくり説明してくれる。
+goal_en: Find out which train and platform to take to Asakusa, and where to change trains.
+
+patterns: [ni-ikitai, wa-doko-desu-ka, dono-kurai, made, te-kara]
+
+produce: [乗り換える, 乗る, 降りる, 〜行き, 〜番線, 次, 速い]
+
+recognize:
+  - 中央線の東京行きは十番線から出ます
+  - 次の駅で乗り換えてください
+  - 各駅停車しか止まりません
+  - 三つ目の駅で降りてください
+  - 快速なら十五分ぐらいです
+
+opening: はい、どうしましたか。
+flow:
+  - the learner says where they want to go
+  - which line, which platform (何番線)
+  - where to change, how many stops
+  - how long it takes; is there a faster train
+  - repeat the route back to check; thanks
+
+twists:
+  - 事故で電車が二十分遅れている。
+  - 急行はその駅に止まらない。各駅停車に乗る。
+  - 今日は工事で、いつもと違う番線から出る。
+  - もう遅い時間で、次が終電。
+
+smalltalk:
+  - 日本の電車、わかりにくくないですか。
+  - 浅草で何をするんですか。
+
+reviews_from: [ticket]

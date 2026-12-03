@@ -1,0 +1,44 @@
+id: pharmacy
+type: scene
+stage: 3
+title: 薬局
+title_en: Pharmacy - describing symptoms
+place: 京都のドラッグストアの薬のカウンター
+partner:
+  role: 薬剤師
+  gender: male
+  persona: 五十代の薬剤師で、落ち着いていて、ゆっくりていねいに話す。
+goal_en: Say you have a headache and a fever since last night, get medicine, and find out how many times a day to take it.
+
+patterns: [ga-itai, itsu-kara, past-mashita, wa-arimasu-ka, mae-ni]
+
+produce: [頭, 痛い, 熱, 薬, 風邪, 飲む, 寝る, 〜回]
+
+recognize:
+  - どうされましたか
+  - いつからですか
+  - 熱は何度ぐらいありますか
+  - ほかに飲んでいるお薬はありますか
+  - 一日三回、食後に飲んでください
+  - お大事に
+
+opening: いらっしゃいませ。どうされましたか。
+flow:
+  - greeting; the learner says they don't feel well
+  - symptoms; what hurts (頭が痛い, 熱がある)
+  - since when? (いつからですか); slept badly last night
+  - allergies or other medicine
+  - the pharmacist picks a medicine; how many times a day, before or after meals, before bed
+  - price, pay, お大事に
+
+twists:
+  - その薬は今、売り切れ。薬剤師がほかの薬をすすめる。
+  - 薬剤師が「この薬は眠くなります。車の運転はしないでください」と言う。
+  - 熱が高いので、病院に行ったほうがいいと言われる。
+  - 薬は食事の前に飲むか、後に飲むか、自分で聞かなければならない。
+
+smalltalk:
+  - 旅行中に風邪は大変ですね。日本にはいつまでいますか。
+  - 今日はホテルでゆっくり休みますか。
+
+reviews_from: [konbini, hotel-requests]

@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import partnerPrompt from "../../prompts/partner.md";
+import annotatePrompt from "../../prompts/annotate.md";
 
 interface Env {
   ANTHROPIC_API_KEY: string;
@@ -31,6 +32,7 @@ export default {
     if (!authorized(req, env)) return json({ error: "unauthorized" }, 401);
     if (url.pathname === "/api/ping") return json({ ok: true });
     if (url.pathname === "/api/turn" && req.method === "POST") return handleTurn(req, env);
+    if (url.pathname === "/api/annotate" && req.method === "POST") return handleAnnotate(req, env);
     if (url.pathname === "/api/transcribe" && req.method === "POST") return handleTranscribe(req, env);
     if (url.pathname === "/api/tts" && req.method === "POST") return handleTts(req, env);
     if (url.pathname === "/api/tts/voices") return handleVoices(env);
@@ -147,6 +149,85 @@ async function handleTurn(req: Request, env: Env): Promise<Response> {
   return new Response(out, {
     headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
   });
+}
+
+// ---------- word annotations (furigana + tap-to-look-up) ----------
+const MAX_ANNOTATE_LINES = 16;
+const MAX_ANNOTATE_CHARS = 300;
+
+const TOKEN_FIELDS = ["s", "r", "b", "g", "n"] as const;
+type Token = Record<(typeof TOKEN_FIELDS)[number], string>;
+
+const ANNOTATE_SCHEMA = {
+  type: "object",
+  properties: {
+    lines: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          tokens: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: Object.fromEntries(TOKEN_FIELDS.map((f) => [f, { type: "string" }])),
+              required: [...TOKEN_FIELDS],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["tokens"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["lines"],
+  additionalProperties: false,
+};
+
+/** Body: {lines: string[]}. Returns {lines: Token[][]}, one token list per input line, in order. */
+async function handleAnnotate(req: Request, env: Env): Promise<Response> {
+  let body: { lines?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const lines = body.lines;
+  if (
+    !Array.isArray(lines) ||
+    !lines.length ||
+    lines.length > MAX_ANNOTATE_LINES ||
+    !lines.every((l) => typeof l === "string" && l.trim() && l.length <= MAX_ANNOTATE_CHARS)
+  ) {
+    return json({ error: "bad_lines" }, 400);
+  }
+
+  const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+  const started = Date.now();
+  try {
+    const msg = await client.messages.create({
+      model: MODELS.haiku,
+      max_tokens: 6000,
+      system: [{ type: "text", text: annotatePrompt, cache_control: { type: "ephemeral" } }],
+      messages: [{ role: "user", content: JSON.stringify({ lines }) }],
+      thinking: { type: "disabled" },
+      output_config: { effort: "low", format: { type: "json_schema", schema: ANNOTATE_SCHEMA } },
+    });
+    if (msg.stop_reason === "refusal") return json({ error: "refused" }, 502);
+    if (msg.stop_reason === "max_tokens") return json({ error: "too_long" }, 502);
+    const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const parsed = JSON.parse(text) as { lines?: { tokens?: Token[] }[] };
+    const out = lines.map((_, i) =>
+      (parsed.lines?.[i]?.tokens ?? []).map((t) =>
+        Object.fromEntries(TOKEN_FIELDS.map((f) => [f, String(t[f] ?? "").slice(0, 200)])),
+      ),
+    );
+    return json({ lines: out, ms: Date.now() - started });
+  } catch (err) {
+    const msg = err instanceof Anthropic.APIError ? `${err.status ?? ""} ${err.message}` : (err as Error)?.message ?? "error";
+    return json({ error: msg.replace(/\s+/g, " ").slice(0, 300) }, 502);
+  }
 }
 
 const MAX_AUDIO_BYTES = 2_000_000; // ~60 s of 16 kHz mono WAV

@@ -1,0 +1,44 @@
+id: photo-sightseeing
+type: chat
+stage: 2
+title: 写真と観光の感想
+title_en: Asking for a photo and chatting about the sights
+place: 奈良の東大寺の前
+partner:
+  role: 観光客
+  gender: male
+  persona: 三十代の会社員で、一人旅をしていて、少し照れ屋だけど写真が大好き。
+goal_en: Ask him to take your photo, offer to take his, and chat about what you've seen and what you thought of it.
+
+patterns: [te-moraemasu-ka, te-mo-ii-desu-ka, wa-dou-deshita-ka, te-linking, kedo-but, kara-because]
+
+produce: [写真, 撮る, 押す, 見る, 大きい, 綺麗, すごい]
+
+recognize:
+  - いいですよ。どこを押せばいいですか
+  - じゃあ、撮りますよ。はい、チーズ
+  - もう一枚撮りましょうか
+  - 縦と横、どっちがいいですか
+  - 大仏、もう見ました？すごく大きいですよね
+
+opening: あ、はい。何ですか。
+flow:
+  - ask him to take your photo (写真を撮ってもらえますか)
+  - explain which button to press; he takes it
+  - offer to take one of him (撮りましょうか)
+  - talk about the sights; what you saw, what you thought (大きくて、すごかったです)
+  - where else you went today, where he's going next
+  - thanks and goodbye
+
+twists:
+  - 写真が暗い。もう一枚お願いする。
+  - 鹿が来て、あなたの地図を食べてしまう。
+  - 彼は奈良に住んでいて、おすすめの場所を教えてくれる。
+  - 彼のカメラの使い方が分からない。聞く。
+
+smalltalk:
+  - 奈良はどうですか。京都とどっちが好きですか。
+  - どうして奈良に来たんですか。
+  - 今日、ほかにどこを見ましたか。
+
+reviews_from: [tourist-info, directions]

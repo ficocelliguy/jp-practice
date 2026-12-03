@@ -1,0 +1,44 @@
+id: depachika
+type: scene
+stage: 1
+title: デパ地下
+title_en: Finding food in a department store basement
+place: 新宿のデパートの地下の食品売り場
+partner:
+  role: 店員
+  gender: female
+  persona: 五十代の店員。早口だけど、よく気がつく。
+goal_en: Find the Japanese sweets section and the bento shops, buy a sweet, and keep it cold for the walk back.
+
+patterns: [wa-doko-desu-ka, wa-arimasu-ka, ikura-desu-ka, counters, te-linking]
+
+produce: [売り場, 地下, 〜階, 売る, 探す, 甘い, 安い]
+
+recognize:
+  - 和菓子売り場は地下一階です
+  - あちらのエスカレーターで下に降りて、右手にございます
+  - こちら、本日限定です
+  - よろしければ、ご試食どうぞ
+  - お持ち歩きのお時間はどのくらいですか
+  - 保冷剤はお付けしますか
+
+opening: いらっしゃいませ。
+flow:
+  - the learner asks where a section is
+  - directions to the floor
+  - at the counter: what's popular, how much
+  - choose a number of pieces
+  - how long until you get home? cold pack?
+  - pay and thanks
+
+twists:
+  - 探しているお菓子が売り切れ。似たものをすすめられる。
+  - 閉店前で、お弁当が半額になっている。
+  - 人気の店で、列に並ばないといけない。
+  - 保冷剤のために、持ち歩きの時間を聞かれる。
+
+smalltalk:
+  - ホテルで食べるんですか。
+  - 日本の甘いもの、何が好きですか。
+
+reviews_from: [konbini, souvenir]

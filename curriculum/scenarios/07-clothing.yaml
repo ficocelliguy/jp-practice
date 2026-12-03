@@ -1,0 +1,43 @@
+id: clothing
+type: scene
+stage: 1
+title: 服屋で試着
+title_en: Trying on clothes
+place: 渋谷の服屋
+partner:
+  role: 店員
+  gender: male
+  persona: 二十代の店員。おしゃれで、話すのが速い。
+goal_en: Try on a shirt, ask for a bigger size or another color, and decide whether to buy it.
+
+patterns: [te-mo-ii-desu-ka, wa-arimasu-ka, ko-so-a, kedo-but]
+
+produce: [試着, サイズ, 色, 着る, 合う, 大きい, 小さい]
+
+recognize:
+  - よろしければ、ご試着もできますので
+  - 試着室はこちらです
+  - サイズ感いかがですか
+  - ほかの色もございます
+  - こちらのフェイスカバーをお使いください
+  - いかがでしたか
+
+opening: いらっしゃいませ。何かお探しですか。
+flow:
+  - greeting; the learner picks up a shirt
+  - ask to try it on (試着してもいいですか)
+  - fitting room
+  - how was it? too big / too small; ask for another size or color
+  - buy it or put it back politely
+
+twists:
+  - 試着室がいっぱいで、少し待つ。
+  - その色の大きいサイズは在庫がない。
+  - 試着は三点までと言われる。
+  - 白い服なので、フェイスカバーをかぶって試着する。
+
+smalltalk:
+  - 今日はお買い物ですか。
+  - 日本の服、サイズは大丈夫ですか。
+
+reviews_from: [souvenir]

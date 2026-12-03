@@ -1,0 +1,44 @@
+id: lost-item
+type: scene
+stage: 3
+title: 落とし物
+title_en: Reporting a lost wallet at a police box
+place: 渋谷駅の近くの交番
+partner:
+  role: 警察官
+  gender: female
+  persona: 三十代の警察官で、まじめだけど優しい。
+goal_en: Tell the officer you lost your wallet, describe it (color, size, what's inside), and say where and when you last had it.
+
+patterns: [past-mashita, toki, noun-clause, ja-nai-desu, tara]
+
+produce: [財布, なくす, 落とす, 入る, 色, 黒い, 小さい]
+
+recognize:
+  - どうしましたか
+  - どこでなくしましたか
+  - 最後に使ったのはいつですか
+  - 中に何が入っていますか
+  - こちらにお名前と連絡先をお願いします
+  - 見つかったら、ご連絡します
+
+opening: こんにちは。どうしましたか。
+flow:
+  - greeting; the learner says they lost their wallet (財布をなくしました)
+  - where and when; the last time they used it (コンビニで払った時)
+  - describe it; color, size, brand
+  - what's inside; cash, cards, how much money
+  - name, hotel, contact details
+  - the officer explains what happens if it's found; thanks
+
+twists:
+  - 似ている財布が届いている。「これですか」と見せられるが、自分のじゃない。
+  - 財布はもう見つかっていて、駅の事務室にあると言われる。
+  - 日本の電話番号がない。ホテルの名前と電話番号を言う。
+  - 財布の中にいくら入っていたか、くわしく聞かれる。
+
+smalltalk:
+  - 見つかるといいですね。日本にはいつまでいますか。
+  - 今日はこれからどこに行きますか。
+
+reviews_from: [directions, ticket]

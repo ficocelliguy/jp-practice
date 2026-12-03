@@ -1,0 +1,43 @@
+id: phone-reservation
+type: scene
+stage: 4
+title: 電話でレストラン予約
+title_en: Booking a restaurant by phone
+place: 京都の和食の店（電話）
+partner:
+  role: 店主
+  gender: male
+  persona: 四十代の店主で、電話では早口だけど、言葉はていねい。
+goal_en: Book a table for two on Saturday evening by phone, give your name, and mention an allergy, with no visual cues to help.
+
+patterns: [n-desu-ga, time-ni, koto-ga-dekiru, tara, o-onegaishimasu]
+
+produce: [予約, 土曜日, 二人, 名前, アレルギー, できる, 遅れる, 早い]
+
+recognize:
+  - お電話ありがとうございます。和食やまだでございます
+  - ご予約のお日にちはいつでしょうか
+  - 何名様でしょうか
+  - あいにく七時は満席でございまして
+  - 八時半からでしたら、ご用意できますが
+  - お名前とお電話番号をお願いいたします
+
+opening: お電話ありがとうございます。和食やまだでございます。
+flow:
+  - the shop answers; say you'd like to book (予約したいんですが…)
+  - date and time
+  - number of people
+  - your time is full; ask about an earlier or later time (もう少し早い時間はできますか)
+  - name (spell it slowly) and phone number
+  - allergy; what happens if you're late (遅れたら、電話します); confirm and thank
+
+twists:
+  - 土曜日はお休みだと言われる。ほかの日にする。
+  - コース料理だけで、一人一万円だと言われる。
+  - 電話の声が聞こえにくい。もう一度言ってもらう。
+  - 子供も一緒でいいか聞く。
+
+smalltalk:
+  - 京都にはいつ来られるんですか。
+
+reviews_from: [restaurant-entry, restaurant-order]

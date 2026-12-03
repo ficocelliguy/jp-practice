@@ -1,0 +1,41 @@
+word	reading	pri	note	hook	jmdict
+すみません	すみません	1	excuse me; sorry
+ありがとうございます	ありがとうございます	1	thank you
+お願いします	おねがいします	1	please
+ください	ください	1	please give me
+いらっしゃいませ	いらっしゃいませ	1	welcome (shop greeting; no reply needed)
+大丈夫です	だいじょうぶです	1	I'm fine; no thanks
+結構です	けっこうです	1	no thank you
+いいです	いいです	2	that's fine; no thanks (context!)
+わかりました	わかりました	1	understood; OK
+わかりません	わかりません	1	I don't understand
+もう一度	もういちど	1	once more
+お会計	おかいけい	1	the bill (restaurant)
+いただきます	いただきます	1	(before eating)
+ごちそうさまでした	ごちそうさまでした	1	(after eating; to staff when leaving)
+失礼します	しつれいします	2	excuse me (entering/leaving)
+お疲れ様です	おつかれさまです	3	thanks for your hard work
+よろしくお願いします	よろしくおねがいします	1	nice to meet you; please treat me well
+はじめまして	はじめまして	1	nice to meet you
+おはようございます	おはようございます	1	good morning
+こんにちは	こんにちは	1	hello
+こんばんは	こんばんは	1	good evening
+さようなら	さようなら	2	goodbye
+おやすみなさい	おやすみなさい	2	good night
+少々お待ちください	しょうしょうおまちください	1	please wait a moment (recognize)
+かしこまりました	かしこまりました	1	certainly (staff; recognize)
+お預かりします	おあずかりします	1	I'll take that (staff, taking payment; recognize)
+お待たせしました	おまたせしました	1	sorry to keep you waiting (recognize)
+何名様ですか	なんめいさまですか	1	how many people? (recognize)
+こちらへどうぞ	こちらへどうぞ	1	this way, please (recognize)
+どうぞ	どうぞ	1	go ahead; here you are
+ちょっと待ってください	ちょっとまってください	1	wait a moment, please
+気をつけて	きをつけて	2	take care
+お大事に	おだいじに	2	get well soon
+おめでとうございます	おめでとうございます	2	congratulations
+お腹が空いた	おなかがすいた	1	I'm hungry
+喉が渇いた	のどがかわいた	2	I'm thirsty
+久しぶり	ひさしぶり	1	long time no see
+楽しみにしています	たのしみにしています	1	I'm looking forward to it
+どういう意味ですか	どういういみですか	1	what does it mean?
+日本語で何と言いますか	にほんごでなんといいますか	1	how do you say it in Japanese?

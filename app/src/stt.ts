@@ -11,6 +11,8 @@ export interface ListenerEvents {
   onFinal(text: string): void;
   onEnd(): void;
   onError(code: SttError): void;
+  /** Progress of one recognizer: "start" → "audio" (mic open) → "sound" → "speech". */
+  onStage?(stage: "start" | "audio" | "sound" | "speech"): void;
 }
 
 export function sttSupported(): boolean {
@@ -52,7 +54,12 @@ export class Listener {
       this.rec = null;
       this.ev.onEnd();
     };
+    const stage = (name: "audio" | "sound" | "speech") => () => rec === this.rec && this.ev.onStage?.(name);
+    rec.onaudiostart = stage("audio");
+    rec.onsoundstart = stage("sound");
+    rec.onspeechstart = stage("speech");
     this.rec = rec;
+    this.ev.onStage?.("start");
     rec.start();
   }
 

@@ -1,0 +1,43 @@
+id: hotel-requests
+type: scene
+stage: 2
+title: ホテルで頼みごと
+title_en: Asking the hotel front desk for help
+place: 京都のビジネスホテルのフロント
+partner:
+  role: フロント係
+  gender: male
+  persona: 二十代のフロント係。まじめで、少し心配性。
+goal_en: Ask for an extra towel and the Wi-Fi password, report a broken air conditioner, and leave your luggage after check-out.
+
+patterns: [te-kudasai, te-mo-ii-desu-ka, wa-arimasu-ka, kedo-but, te-kara]
+
+produce: [タオル, パスワード, 荷物, 壊れる, 預ける, 借りる, 寒い]
+
+recognize:
+  - かしこまりました
+  - お部屋番号をお願いできますか
+  - すぐにお部屋にお持ちします
+  - 係の者がすぐに参ります
+  - こちらの札をお持ちください
+  - 何時ごろお戻りですか
+
+opening: はい、フロントでございます。
+flow:
+  - the learner asks for a towel (room number)
+  - Wi-Fi password
+  - the air conditioner is broken; the room is cold
+  - next day: leave luggage after check-out; when will you be back?
+  - thanks
+
+twists:
+  - タオルが今なくて、三十分後に持ってくる。
+  - エアコンが直らない。部屋を変えるか聞かれる。
+  - 荷物は夕方六時まで預かれる。
+  - Wi-Fiのパスワードが部屋の階によって違う。
+
+smalltalk:
+  - 今日の観光はどうでしたか。
+  - よく眠れましたか。
+
+reviews_from: [hotel-checkin]

@@ -1,0 +1,43 @@
+id: ramen
+type: scene
+stage: 1
+title: ラーメン屋
+title_en: Ramen shop with a ticket machine
+place: 商店街の小さいラーメン屋
+partner:
+  role: 店主
+  gender: male
+  persona: 五十代の店主。口数は少ないけど、優しい。
+goal_en: Buy a meal ticket for a large ramen, hand it over, and choose how firm you want the noodles.
+
+patterns: [ni-shimasu, o-onegaishimasu, ko-so-a, wa-arimasu-ka, te-linking]
+
+produce: [食券, 大盛り, 水, 買う, 押す, 辛い, 多い]
+
+recognize:
+  - 先に食券をお願いします
+  - 食券、お預かりします
+  - 大盛り無料ですけど、どうしますか
+  - 麺の硬さはどうしますか
+  - お好きな席へどうぞ
+  - お水はセルフでお願いします
+
+opening: いらっしゃい！先に食券、お願いします。
+flow:
+  - greeting; the learner asks how the ticket machine works or which button is which
+  - buy the ticket and hand it over
+  - large portion? noodle firmness?
+  - seat and water
+  - ramen arrives; thanks on the way out (ごちそうさまでした)
+
+twists:
+  - 券売機で新しいお札が使えない。
+  - 食べたいラーメンが売り切れ。ボタンに「売り切れ」のランプがついている。
+  - 辛いラーメンの辛さを一から五で選ぶ。
+  - 席がいっぱいで、外で少し待つ。
+
+smalltalk:
+  - 日本の料理で何が好きですか。
+  - 辛いのは大丈夫ですか。
+
+reviews_from: [konbini]

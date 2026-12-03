@@ -1,0 +1,44 @@
+id: money-exchange
+type: scene
+stage: 3
+title: 両替・ATM
+title_en: Changing money when the ATM rejects your card
+place: 空港の両替所
+partner:
+  role: 両替所のスタッフ
+  gender: male
+  persona: 三十代のスタッフで、ていねいで、説明がくわしい。
+goal_en: Say your card didn't work at the ATM, change dollars into yen, and ask about the fee.
+
+patterns: [n-desu-ga, past-mashita, koto-ga-dekiru, ikura-desu-ka, o-onegaishimasu]
+
+produce: [両替, 手数料, 円, パスポート, 使う, 下ろす, 高い]
+
+recognize:
+  - いらっしゃいませ。ご両替ですか
+  - どのくらい両替されますか
+  - パスポートを拝見してもよろしいですか
+  - 本日のレートは一ドル百四十八円です
+  - 手数料が五百円かかります
+  - 千円札もお入れしましょうか
+
+opening: いらっしゃいませ。ご両替ですか。
+flow:
+  - greeting; explain the ATM didn't take your card (ATMでカードが使えなかったんですが…)
+  - say you want to change dollars into yen, and how much
+  - ask about the rate and the fee (手数料はいくらですか)
+  - show your passport
+  - choose bills; ask for some 千円札
+  - count the money; thanks
+
+twists:
+  - 今日のレートがよくない。コンビニのATMのほうが安いと教えてくれる。
+  - パスポートをホテルに忘れた。
+  - 一万円札だけだと不便なので、千円札も欲しい。
+  - 外国のカードが使えるATMは、コンビニにあると言われる。
+
+smalltalk:
+  - 日本は初めてですか。
+  - これからどこに行きますか。どのくらい日本にいますか。
+
+reviews_from: [konbini, hotel-checkin]

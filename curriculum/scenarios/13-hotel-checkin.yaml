@@ -1,0 +1,43 @@
+id: hotel-checkin
+type: scene
+stage: 2
+title: ホテルのチェックイン
+title_en: Checking in at a hotel
+place: 京都のビジネスホテルのフロント
+partner:
+  role: フロント係
+  gender: female
+  persona: 三十代のフロント係。プロらしくて、とても丁寧。
+goal_en: Check in under your name, show your passport, and find out the breakfast time and place.
+
+patterns: [time-ni, wa-doko-desu-ka, te-mo-ii-desu-ka, tai-desu, mae-ni]
+
+produce: [予約, 名前, パスポート, 朝ご飯, 泊まる, 書く, 静か]
+
+recognize:
+  - ご予約のお名前をお願いします
+  - パスポートをお預かりしてもよろしいですか
+  - こちらにご記入をお願いします
+  - お部屋は八階の805号室です
+  - 朝食は七時から十時まで、二階のレストランでございます
+  - チェックアウトは十一時です
+
+opening: いらっしゃいませ。チェックインでしょうか。
+flow:
+  - greeting; the learner says they have a reservation and gives their name
+  - passport; fill in the form
+  - number of nights; room floor and number
+  - breakfast: what time, where
+  - check-out time; key; thanks
+
+twists:
+  - 予約の名前が見つからない。名前のスペルを聞かれる。
+  - 部屋の準備がまだで、三時まで待つ。
+  - 朝ご飯は予約に入っていない。一人千五百円で追加できる。
+  - 静かな部屋がいいと言うと、高い階をすすめられる。
+
+smalltalk:
+  - 明日はどちらに行かれますか。
+  - 京都は初めてですか。
+
+reviews_from: [restaurant-entry, souvenir]

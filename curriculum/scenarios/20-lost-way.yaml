@@ -1,0 +1,44 @@
+id: lost-way
+type: scene
+stage: 3
+title: 道に迷った
+title_en: Lost - asking a passerby for help
+place: 夕方の京都の住宅街
+partner:
+  role: 通りがかりの人
+  gender: female
+  persona: 七十代の女性で、親切で、おしゃべりが好き。
+goal_en: Explain that you're lost, ask where your guesthouse is, and ask her to show you on the map or take you there.
+
+patterns: [past-mashita, n-desu-ga, te-moraemasu-ka, wa-doko-desu-ka, tara]
+
+produce: [迷う, 探す, 教える, 連れて行く, 曲がる, 地図, 近い]
+
+recognize:
+  - あら、どうしましたか
+  - どこに行きたいんですか
+  - ああ、そこなら知ってますよ
+  - この道をまっすぐ行って、二つ目の角を左です
+  - ちょっと分かりにくいから、一緒に行きましょうか
+  - 歩いて五分ぐらいですよ
+
+opening: あら、どうしましたか。
+flow:
+  - she notices you looking at your phone; you say you're lost (道に迷ったんですが…)
+  - name the guesthouse you're looking for
+  - ask her to show you on the map (地図で教えてもらえますか)
+  - she explains the way; repeat it back to check (信号を渡ったら、右ですね)
+  - she offers to walk you there, or you ask (連れて行ってもらえますか)
+  - arrive; thank her
+
+twists:
+  - 彼女もその場所を知らない。携帯で調べてくれる。
+  - ゲストハウスは反対の方向だと言われる。
+  - 雨が降ってきて、彼女が傘に入れてくれる。
+  - 一緒に歩きながら、「どこから来たの？」と話しかけてくる。
+
+smalltalk:
+  - どこから来たんですか。京都は初めてですか。
+  - 京都はどうですか。どこが一番よかったですか。
+
+reviews_from: [directions, taxi]

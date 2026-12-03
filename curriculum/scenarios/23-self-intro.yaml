@@ -1,0 +1,44 @@
+id: self-intro
+type: chat
+stage: 1
+title: 自己紹介
+title_en: Introducing yourself - hometown, work, hobbies
+place: 京都のゲストハウスのラウンジ、夜
+partner:
+  role: ゲストハウスのオーナー
+  gender: female
+  persona: 四十代のオーナーで、話し好きで、よく笑う。
+goal_en: Tell her where you're from, what you do and what you like doing, and ask her the same.
+
+patterns: [kara-kimashita, ga-suki, add-time-place, tai-desu]
+
+produce: [出身, 仕事, 趣味, 旅行, 住む, 働く, 好き]
+
+recognize:
+  - 今日着いたんですか
+  - どちらから来られたんですか
+  - お仕事は何をされているんですか
+  - 日本語、上手ですね
+  - 私もここに来る前は、東京で働いていました
+  - 休みの日は何をしているんですか
+
+opening: こんばんは。今日着いたんですか。
+flow:
+  - greeting; she asks if you arrived today
+  - where you're from and where you live now; she tells you where she grew up
+  - your job and where you work; she tells you how she started the guesthouse
+  - hobbies; what you do on days off, and she shares hers
+  - how long you're staying and what you want to do in Kyoto
+  - good night
+
+twists:
+  - オーナーもあなたの国に行ったことがあって、町の名前を知っている。
+  - 趣味が同じで、オーナーがすごく喜ぶ。
+  - オーナーが家族の話をして、あなたの家族のことも聞く。
+
+smalltalk:
+  - どんな仕事ですか。
+  - 休みの日は、どこで何をしますか。
+  - どうして日本に来たんですか。
+
+reviews_from: [hotel-checkin]

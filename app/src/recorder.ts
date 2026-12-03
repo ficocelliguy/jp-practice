@@ -9,8 +9,24 @@ export class Recorder {
   disabled = false;
   lastError = "";
 
+  private starting = false;
+
+  /** Recording, or about to be (the mic permission/stream request is in flight). */
+  get active(): boolean {
+    return this.starting || this.rec !== null;
+  }
+
   async start(): Promise<void> {
     this.discard();
+    this.starting = true;
+    try {
+      await this.open();
+    } finally {
+      this.starting = false;
+    }
+  }
+
+  private async open(): Promise<void> {
     if (this.disabled || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return;
     try {
       this.stream = await navigator.mediaDevices.getUserMedia({

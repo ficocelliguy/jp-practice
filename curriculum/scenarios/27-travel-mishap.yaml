@@ -1,0 +1,43 @@
+id: travel-mishap
+type: chat
+stage: 3
+title: 旅行のハプニング
+title_en: Telling a travel mishap story
+place: 広島のお好み焼き屋のカウンター
+partner:
+  role: 店主
+  gender: female
+  persona: 五十代の店主で、聞き上手で、話をどんどん広げる。
+goal_en: Tell her about something that went wrong on your trip (what happened, when, how it ended), and react to her story.
+
+patterns: [past-mashita, toki, tara, noun-clause, te-linking]
+
+produce: [困る, 忘れる, 間違える, 乗る, 見つかる, 大変, 親切]
+
+recognize:
+  - え、それでどうなったんですか
+  - それは大変でしたね
+  - 見つかってよかったですね
+  - 私も東京で、反対の電車に乗ったことがあるんですよ
+  - 日本の人、親切だったでしょう
+
+opening: 旅行はどうですか。何か困ったこと、なかったですか。
+flow:
+  - she asks how the trip is going and if anything went wrong
+  - set the scene; when and where it happened (広島に来た時…)
+  - what happened, step by step (電車に乗って、傘を忘れて…)
+  - how it ended; who helped (駅の人が探してくれました)
+  - she tells her own mishap story; you react
+  - what you'll do differently next time
+
+twists:
+  - 店主も同じことをしたことがある。
+  - 店主が「それ、どこの駅？」とくわしく聞いてくる。
+  - 店主の話のほうが、あなたの話よりもっとひどい。
+
+smalltalk:
+  - その時、だれが助けてくれましたか。
+  - 旅行で一番困ったことは何ですか。
+  - 次の旅行では、何に気をつけますか。
+
+reviews_from: [lost-item, transfer]

@@ -1,0 +1,43 @@
+id: day-plans
+type: chat
+stage: 2
+title: 今日したこと・明日の予定
+title_en: What you did today and tomorrow's plans
+place: 大阪の銭湯の休憩所
+partner:
+  role: 大学生
+  gender: female
+  persona: 二十歳の大学生で、人なつっこくて、質問が多い。
+goal_en: Tell her what you did today in order, and what you'll do tomorrow; ask about her plans too.
+
+patterns: [past-mashita, te-linking, te-kara, ni-ikitai, wa-dou-deshita-ka]
+
+produce: [行く, 見る, 歩く, 起きる, 疲れる, 楽しい, 明日]
+
+recognize:
+  - 今日はどこに行ったんですか
+  - それから、どうしたんですか
+  - 大阪城、行きました？私は小学生の時に行きました
+  - 明日は何をするつもりですか
+  - 道頓堀は夜のほうがきれいですよ
+
+opening: お風呂、気持ちよかったですね。旅行ですか。
+flow:
+  - she starts chatting after the bath; you're traveling
+  - what you did today, in order (〜て、〜て)
+  - how it was; tired from walking, what was fun
+  - she shares her day
+  - tomorrow; what you'll do first and after that (〜てから)
+  - she gives a tip for tomorrow; good night
+
+twists:
+  - 彼女も明日同じ場所に行く。一緒に行かないかと誘われる。
+  - 明日は雨だと言われて、予定を変える。
+  - 今日行ったお店は、彼女のアルバイト先だった。
+
+smalltalk:
+  - 今日、一番楽しかったのはどこですか。どうしてですか。
+  - 明日は何時に起きて、まず何をしますか。
+  - 朝ご飯を食べてから、どこに行きますか。
+
+reviews_from: [directions, transfer]

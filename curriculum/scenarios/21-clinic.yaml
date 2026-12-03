@@ -1,0 +1,44 @@
+id: clinic
+type: scene
+stage: 3
+title: 病院の受付
+title_en: Clinic reception - symptoms and insurance
+place: 東京の小さいクリニックの受付
+partner:
+  role: 受付
+  gender: female
+  persona: 四十代の受付の人で、てきぱきしていて、話すのが少し速い。
+goal_en: Check in at a clinic without an appointment; say you don't have Japanese insurance, describe your symptoms and since when, and mention your allergy.
+
+patterns: [n-desu-ga, itsu-kara, ga-itai, masu-negative, past-mashita, toki]
+
+produce: [症状, 保険, アレルギー, 喉, 痛い, 持つ, 書く]
+
+recognize:
+  - こちらは初めてですか
+  - 保険証はお持ちですか
+  - こちらの問診票にご記入ください
+  - 保険がない場合は、全額自己負担になります
+  - 薬のアレルギーはありますか
+  - お名前をお呼びしますので、おかけになってお待ちください
+
+opening: こんにちは。こちらは初めてですか。
+flow:
+  - greeting; say you have no appointment and want to see a doctor (予約していないんですが…)
+  - insurance; you don't have Japanese insurance (保険は持っていません)
+  - the form; ask if you can write in English
+  - symptoms; what hurts, since when (おとといから喉が痛いです)
+  - allergies
+  - how long the wait is; sit down and wait
+
+twists:
+  - 問診票が日本語だけ。受付の人に手伝ってもらう。
+  - 保険がないので、高くなると言われる。いくらぐらいか聞く。
+  - 今日は混んでいて、一時間ぐらい待つと言われる。
+  - 熱がある人は、別の部屋で待ってくださいと言われる。
+
+smalltalk:
+  - 日本にはいつ来ましたか。
+  - 旅行中に病気は大変ですね。どこに泊まっていますか。
+
+reviews_from: [pharmacy, hotel-checkin]

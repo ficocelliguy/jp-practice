@@ -1,0 +1,43 @@
+id: weather-seasons
+type: chat
+stage: 1
+title: 天気と季節
+title_en: Weather and seasons
+place: 雨の日の箱根のバス停
+partner:
+  role: 地元の人
+  gender: male
+  persona: 七十代のおじいさんで、のんびりしていて、昔の話が好き。
+goal_en: Chat about today's weather, compare it with the weather back home, and say which season you like and why.
+
+patterns: [ga-suki, add-time-place, kara-because, kedo-but]
+
+produce: [天気, 雨, 季節, 降る, 晴れる, 寒い, 暑い]
+
+recognize:
+  - よく降りますねえ
+  - 今日は冷えますね
+  - 明日は晴れるそうですよ
+  - 箱根は秋の紅葉がきれいなんですよ
+  - そちらの国は、今は寒いですか
+
+opening: よく降りますねえ。
+flow:
+  - he comments on the rain; agree and add something
+  - weather back home right now; hotter or colder
+  - he tells you about Hakone's seasons
+  - which season you like and why (〜から)
+  - tomorrow's weather and your plans
+  - the bus comes; goodbye
+
+twists:
+  - バスが遅れて、もう少し話す時間がある。
+  - おじいさんが傘を貸してくれると言う。
+  - 急に雨がやんで、山が見える。
+
+smalltalk:
+  - あなたの町の冬は、どんな天気ですか。
+  - どの季節が一番好きですか。どうしてですか。
+  - 明日、晴れたら、どこに行きますか。
+
+reviews_from: [tourist-info]

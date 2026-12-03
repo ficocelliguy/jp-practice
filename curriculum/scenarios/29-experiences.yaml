@@ -1,0 +1,43 @@
+id: experiences
+type: chat
+stage: 3
+title: 経験の話
+title_en: Have you ever...? Sharing experiences
+place: 東京の語学交換カフェ
+partner:
+  role: 語学交換のパートナー
+  gender: male
+  persona: 二十代の大学院生で、英語を勉強中で、まじめだけど冗談も言う。
+goal_en: Ask and answer "have you ever...?" questions; say what you've done, when it was, and what it was like.
+
+patterns: [ta-koto-ga-aru, toki, noun-clause, wa-dou-deshita-ka, tai-desu]
+
+produce: [温泉, 山, 初めて, 入る, 登る, 着る, 面白い, 怖い]
+
+recognize:
+  - 温泉に入ったことありますか
+  - え、一度もないんですか
+  - 僕は去年、初めて富士山に登りました
+  - どうでした？
+  - 日本で一番びっくりしたことは何ですか
+
+opening: こんにちは。今日もよろしくお願いします。日本の生活、もう慣れましたか。
+flow:
+  - greeting; he asks about life in Japan so far
+  - have you ever...? onsen, Mt. Fuji, kimono, natto
+  - when it was and what it was like (初めて温泉に入った時、ちょっと怖かったです)
+  - he shares his own first-time stories
+  - things you haven't done yet but want to (〜たことがないから、〜てみたいです)
+  - he asks you for one English expression; wrap up
+
+twists:
+  - 彼は外国に行ったことがない。どこに行ったらいいか聞かれる。
+  - 彼は熱いお風呂が苦手で、温泉に入ったことがない。
+  - 彼が英語の言葉の意味を聞いてくる。日本語で説明する。
+
+smalltalk:
+  - 今までで一番楽しかった旅行はどこですか。
+  - 日本にいる間に、何をしてみたいですか。どうしてですか。
+  - 子供の時、どんなことをよくしましたか。
+
+reviews_from: [day-plans, tourist-info]

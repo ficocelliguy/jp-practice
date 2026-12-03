@@ -1,0 +1,50 @@
+id: konbini
+type: scene                 # scene | chat
+stage: 1
+title: コンビニ
+title_en: Convenience store checkout
+place: 東京のコンビニ
+partner:
+  role: 店員
+  gender: female            # picks the partner voice
+  persona: 二十代の店員。明るくて、ちょっと忙しい。
+goal_en: Buy a bento and a drink, get the bento heated, and pay by card.
+
+# Pattern ids from curriculum/patterns.yaml; ladder patterns mark the sentence-building step to push.
+patterns: [o-kudasai, wa-arimasu-ka, ikura-desu-ka, masu-negative, o-onegaishimasu, kedo-but]
+
+# Words to say. Surface forms exactly as in curriculum/vocab/*.tsv; ≥2 verbs, ≥1 adjective.
+produce: [温める, 袋, 現金, カード, 払う, 要る, 熱い, 冷たい]
+
+# Things the partner says that the learner must understand, not say.
+recognize:
+  - お弁当は温めますか
+  - 袋はご利用ですか
+  - お箸はお付けしますか
+  - お預かりします
+  - ポイントカードはお持ちですか
+  - レシートはご利用ですか
+
+opening: いらっしゃいませ。
+flow:
+  - greeting; the learner brings a bento and a drink to the register
+  - heat the bento? (温めますか)
+  - bag? chopsticks?
+  - total price; cash or card
+  - point card / receipt questions
+  - thanks and goodbye
+
+# One per run at tier 2-3 (CURRICULUM.md §4).
+twists:
+  - 電子レンジが壊れていて、お弁当を温められない。
+  - カードの機械が使えない。今日は現金だけ。
+  - 飲み物がお酒なので、年齢確認のボタンを押してもらう。
+  - 探しているもの（傘）がどこにあるか聞かれる。
+
+# Small-talk tail at tier 2+ (one or two questions, CURRICULUM.md §3).
+smalltalk:
+  - 観光ですか。日本は初めてですか。
+  - 今日はどこに行きますか。
+
+# Earlier scenes whose words get a cameo here.
+reviews_from: []

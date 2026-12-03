@@ -1,0 +1,44 @@
+id: my-hometown
+type: chat
+stage: 4
+title: 自分の国・町を説明する
+title_en: Describing your country and hometown
+place: 温泉旅館の部屋での夕食
+partner:
+  role: 仲居さん
+  gender: female
+  persona: 六十代の仲居さんで、上品で、外国の話を聞くのが大好き。
+goal_en: Describe your hometown (where it is, what it's like, what it's famous for), compare it with Japan, and give your opinion.
+
+patterns: [noun-clause, to-omoimasu, yori-no-hou-ga, kara-because, koto-ga-dekiru]
+
+produce: [町, 住む, 思う, 違う, 有名, 広い, 静か, 多い]
+
+recognize:
+  - お客様のお国はどちらですか
+  - どんなところなんですか
+  - 何が有名なんですか
+  - 冬は雪が降るんですか
+  - 日本と比べて、どうですか
+  - 一度行ってみたいですねえ
+
+opening: 失礼します。お料理をお持ちしました。
+flow:
+  - she serves dinner and asks where you're from
+  - where your town is and what it's like (人が少なくて、静かな町です)
+  - what it's famous for; food, places, things you can do there
+  - compare with Japan (日本より〜のほうが…), and what you think (〜と思います)
+  - she talks about her own town; you ask questions
+  - she explains tonight's dishes; thanks
+
+twists:
+  - 仲居さんの娘さんがあなたの国に住んでいる。
+  - 仲居さんが、あなたの国について間違ったイメージを持っている。説明して直す。
+  - 「日本とお国と、どちらがお好きですか」と聞かれる。
+
+smalltalk:
+  - あなたの町で一番好きな場所はどこですか。どうしてですか。
+  - 日本とあなたの国で、一番違うことは何だと思いますか。
+  - 日本に住むことができたら、どこに住みたいですか。
+
+reviews_from: [self-intro, weather-seasons]

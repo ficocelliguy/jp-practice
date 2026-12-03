@@ -139,13 +139,18 @@ export class Speaker {
   /**
    * Speak one line. Mixed-language lines are split so each part is read by a voice for its language.
    * Slow speech keeps words at a clear speed (stretching below ~0.9× sounds choppy) and gets its
-   * slowness from pauses between phrases instead.
+   * slowness from pauses between phrases instead. The rate setting is for Japanese practice only:
+   * English is always read at normal speed, without added pauses.
    */
   speak(tag: Tag, text: string): void {
     const wanted = tag === "R" ? this.rate * 0.85 : this.rate;
     const rate = Math.max(MIN_CLEAR_RATE, wanted);
     const gapMs = Math.round(Math.max(0, MIN_CLEAR_RATE - wanted) * 1600); // 0.6 → 480 ms between phrases
     for (const run of splitByLanguage(text, tag === "TE" ? "en" : "ja")) {
+      if (run.lang === "en") {
+        this.enqueue(tag, run.lang, run.text, 1);
+        continue;
+      }
       for (const phrase of gapMs ? splitPhrases(run.text) : [run.text]) {
         this.enqueue(tag, run.lang, phrase, rate);
         if (gapMs) this.enqueuePause(gapMs);

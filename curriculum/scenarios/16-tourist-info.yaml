@@ -1,0 +1,42 @@
+id: tourist-info
+type: scene
+stage: 2
+title: 観光案内所
+title_en: At the tourist information center
+place: 奈良駅の観光案内所
+partner:
+  role: 案内係
+  gender: female
+  persona: 二十代の案内係。元気で、おすすめをたくさん教えてくれる。
+goal_en: Ask what to see this afternoon, how long it takes to get there, and get a map.
+
+patterns: [dono-kurai, wa-doko-desu-ka, ni-ikitai, tai-desu, kara-because, te-kara]
+
+produce: [おすすめ, 地図, 歩く, 見る, かかる, 有名, 綺麗]
+
+recognize:
+  - 歩いて十五分ぐらいです
+  - バスのほうが早いですよ
+  - こちらの地図をどうぞ
+  - 今の季節でしたら、紅葉がきれいですよ
+  - 美術館は月曜日がお休みです
+
+opening: こんにちは。どうされましたか。
+flow:
+  - the learner asks for recommendations for the afternoon
+  - what's famous, what's pretty this season
+  - how to get there and how long it takes (walk or bus)
+  - ask for a map; the clerk marks the route
+  - plan out loud: 〜を見てから、〜に行きます; thanks
+
+twists:
+  - 行きたいお寺が今日は早く閉まる。
+  - 雨なので、中で見られるところをすすめられる。
+  - バスが一時間に一本しかない。
+  - 英語の地図がなくて、日本語の地図だけ。
+
+smalltalk:
+  - 日本には何日ぐらいいますか。
+  - お寺や神社は好きですか。
+
+reviews_from: [directions, transfer]

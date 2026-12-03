@@ -1,0 +1,44 @@
+id: cafe
+type: scene
+stage: 1
+title: カフェで注文
+title_en: Ordering at a café
+place: 駅前のチェーンのカフェ
+partner:
+  role: 店員
+  gender: male
+  persona: 大学生のアルバイト。まじめで、少し緊張している。
+goal_en: Order an iced coffee in a large size and a cake, and say you'll have it in the shop.
+
+patterns: [o-onegaishimasu, ni-shimasu, wa-arimasu-ka, kara-because]
+
+produce: [ホット, アイス, サイズ, 持ち帰り, 飲む, 食べる, 甘い, 大きい]
+
+recognize:
+  - こちらでお召し上がりですか
+  - ホットとアイス、どちらになさいますか
+  - サイズはいかがなさいますか
+  - ミルクとお砂糖はお使いですか
+  - 少々お待ちください
+  - お待たせいたしました
+
+opening: いらっしゃいませ。ご注文をどうぞ。
+flow:
+  - greeting; the learner orders a coffee
+  - hot or iced? size?
+  - something to eat? (cakes in the case)
+  - eat here or take out
+  - price and payment
+  - wait; drink handed over
+
+twists:
+  - ケーキが売り切れで、ほかの甘いものをすすめられる。
+  - 店内の席がいっぱい。持ち帰りにするか、待つか決める。
+  - 番号札を渡されて、番号で呼ばれる。
+  - 季節限定の飲み物をすすめられる。
+
+smalltalk:
+  - コーヒーはよく飲みますか。
+  - 日本は何回目ですか。
+
+reviews_from: [konbini]

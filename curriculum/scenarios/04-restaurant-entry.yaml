@@ -1,0 +1,43 @@
+id: restaurant-entry
+type: scene
+stage: 1
+title: レストランに入る
+title_en: Getting a table at a restaurant
+place: 夜の和食レストランの入口
+partner:
+  role: ホール係
+  gender: female
+  persona: 四十代のホール係。落ち着いていて、てきぱきしている。
+goal_en: Get a table for two without a reservation, and wait if the restaurant is full.
+
+patterns: [counters, masu-negative, te-mo-ii-desu-ka, add-time-place, kedo-but]
+
+produce: [予約, 二人, 席, 待つ, 座る, いっぱい]
+
+recognize:
+  - 何名様ですか
+  - ご予約はされていますか
+  - ただいま満席でして、少々お待ちいただけますか
+  - カウンター席でもよろしいですか
+  - こちらにお名前を書いてお待ちください
+  - こちらへどうぞ
+
+opening: いらっしゃいませ。何名様ですか。
+flow:
+  - greeting; how many people?
+  - reservation? (no)
+  - full: wait time, name on the list
+  - counter or table seat
+  - led to the table
+
+twists:
+  - 三十分待ち。名前を書いて待つ。
+  - テーブル席がなくて、カウンター席だけ。
+  - 予約したけど、名前が見つからない。
+  - ラストオーダーが九時で、あと三十分しかない。
+
+smalltalk:
+  - どこから来ましたか。
+  - 日本は長いんですか。
+
+reviews_from: [ramen]

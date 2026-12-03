@@ -190,6 +190,8 @@ patience window, voices.
 
 ## 8. Curriculum & vocab tracking
 
+> Expanded in [CURRICULUM.md](CURRICULUM.md): stages, scene list, tiers/twists, and the review scheduling.
+
 In source (`curriculum/`), human-editable:
 - `scenarios/*.yaml` — setting, partner persona, goals, target words/patterns, opening line.
 - `vocab/core.json` — id (JMdict seq), kana, kanji, gloss, JLPT level, frequency rank, tags.
@@ -216,7 +218,7 @@ scenario.
 | Words | JMdict via `jmdict-simplified` JSON | CC BY-SA 4.0 |
 | Kanji | KANJIDIC2 | CC BY-SA 4.0 |
 | Kanji components | KRADFILE / RADKFILE (the EDRDG data Yomitan dictionaries come from) | CC BY-SA 4.0 |
-| JLPT N5/N4 | Jonathan Waller's lists (tanos.co.uk); no official lists since 2010 | CC BY |
+| JLPT N5/N4 | Jonathan Waller's lists (tanos.co.uk), as CSV via jamsinclair/open-anki-jlpt-decks (MIT); no official lists since 2010 | CC BY |
 | Frequency | permissively licensed list (TBD) | check |
 | Stroke order (later) | KanjiVG | CC BY-SA 3.0 |
 

@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "vocab": "node pipeline/build-vocab.mjs && node pipeline/check-scenes.mjs",
     "build": "vite build",
     "dev": "vite build && wrangler dev",
     "deploy": "vite build && wrangler deploy",
@@ -12,7 +13,8 @@
     "@cloudflare/workers-types": "^5.20261201.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
-    "wrangler": "^4.170.0"
+    "wrangler": "^4.170.0",
+    "yaml": "^2.9.1"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0"

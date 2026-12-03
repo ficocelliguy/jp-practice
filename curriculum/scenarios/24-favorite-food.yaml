@@ -1,0 +1,44 @@
+id: favorite-food
+type: chat
+stage: 1
+title: 好きな食べ物・飲み物
+title_en: Favorite foods and drinks
+place: 居酒屋のカウンター
+partner:
+  role: 隣の客
+  gender: male
+  persona: 六十代の常連さんで、少しお酒が入っていて、陽気。
+goal_en: Tell him which Japanese foods and drinks you like or don't like and why, and ask what he recommends.
+
+patterns: [ga-suki, kara-because, kedo-but, tai-desu, add-time-place]
+
+produce: [好き, 嫌い, 美味しい, 辛い, 甘い, 食べる, 飲む, 魚]
+
+recognize:
+  - 日本の食べ物は何が好きですか
+  - 納豆は食べられますか
+  - これ、うまいよ。ちょっと食べてみて
+  - 僕はやっぱり日本酒ですね
+  - お国では、どんなものをよく食べるんですか
+
+opening: こんばんは。旅行ですか。
+flow:
+  - he says hello and asks if you're traveling
+  - what Japanese food you like; he tells you his favorite
+  - what you don't like, and why (〜から)
+  - drinks; beer, sake, or tea
+  - food back home; what you usually eat
+  - he recommends a dish on the menu; you decide whether to try it
+
+twists:
+  - 彼が自分の料理を少しくれる。何か分からない（例えば、ウニ）。
+  - 納豆が好きかどうか聞かれる。
+  - 彼が「一杯ごちそうしますよ」と言う。
+  - 実は、彼はすし屋の板前さんだった。
+
+smalltalk:
+  - どうしてそれが好きなんですか。
+  - あなたの国では、どんな料理をよく食べますか。
+  - 日本に来てから、何が一番美味しかったですか。
+
+reviews_from: [ramen, restaurant-order]

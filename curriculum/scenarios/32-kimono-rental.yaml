@@ -1,0 +1,44 @@
+id: kimono-rental
+type: scene
+stage: 4
+title: 着物レンタルの予約
+title_en: Booking a kimono rental
+place: 京都の着物レンタルの店
+partner:
+  role: スタッフ
+  gender: female
+  persona: 三十代のスタッフで、おしゃれで、すすめるのが上手。
+goal_en: Book a kimono rental for tomorrow; ask what's included, choose a plan and a color, and find out when you have to bring it back.
+
+patterns: [n-desu-ga, koto-ga-dekiru, te-mo-ii-desu-ka, yori-no-hou-ga, tara]
+
+produce: [着物, 色, 借りる, 着る, 返す, 選ぶ, 明るい]
+
+recognize:
+  - ご予約はされていますか
+  - プランは三つございます
+  - 着付けとヘアセットが含まれています
+  - 夕方五時までにご返却ください
+  - こちらの色、お似合いですよ
+  - お荷物はこちらでお預かりできます
+
+opening: いらっしゃいませ。着物レンタルのご利用ですか。
+flow:
+  - greeting; say you'd like to rent a kimono tomorrow (明日、着物を借りたいんですが…)
+  - plans and prices; what's included (hair, bag, shoes)
+  - choose a color; compare two (こっちより、あっちのほうが明るいですね)
+  - ask if you can leave your luggage
+  - what time to return it (何時までに返しますか)
+  - book a time; name; thanks
+
+twists:
+  - 明日は予約がいっぱい。あさってなら大丈夫と言われる。
+  - 明日は雨の予報。雨が降ったらどうするか聞く。
+  - 友達の分も予約するか聞かれる。
+  - 返す時間に間に合わないかもしれない。遅れたらいくらかかるか聞く。
+
+smalltalk:
+  - 着物を着たことがありますか。
+  - 着物を着たら、どこに行きたいですか。
+
+reviews_from: [clothing, tourist-info]

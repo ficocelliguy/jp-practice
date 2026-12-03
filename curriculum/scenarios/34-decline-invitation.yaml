@@ -1,0 +1,42 @@
+id: decline-invitation
+type: scene
+stage: 4
+title: 誘いを断る
+title_en: Turning down an invitation politely
+place: 福岡のゲストハウスの台所、夕方
+partner:
+  role: 同じゲストハウスの旅行者
+  gender: female
+  persona: 二十代の旅行者で、明るくて、ちょっと押しが強い。
+goal_en: She invites you out tonight; turn her down politely with a reason, then suggest another time.
+
+patterns: [polite-refusal, n-desu-ga, kara-because, tara, tsumori]
+
+produce: [誘う, 疲れる, 起きる, 早い, 残念, 暇, 今度]
+
+recognize:
+  - 今晩、みんなで屋台に行くんですけど、一緒にどうですか
+  - えー、残念。じゃあ、明日は？
+  - 明日の夜なら空いてますか
+  - 無理しなくていいですよ
+  - じゃあ、また今度ですね
+
+opening: あ、こんばんは。今晩、暇ですか。
+flow:
+  - she invites you to the yatai with everyone tonight
+  - thank her for asking (誘ってくれて、ありがとうございます)
+  - decline softly (今晩はちょっと…) with a reason (疲れたんです / 明日、朝が早いので…)
+  - she pushes a little; decline again, kindly
+  - suggest another time (今度、一緒に行きたいです / 明日の夜だったら…)
+  - agree on a plan; good night
+
+twists:
+  - 断った後、彼女が「じゃあ、明日の朝ご飯は？」と別の誘いをする。
+  - 彼女が「一時間だけでも」ともう一度誘う。もう一度、ていねいに断る。
+  - 屋台はあなたが行きたかった場所だった。予定を変えて行くことにする。
+
+smalltalk:
+  - 明日はどこに行く予定ですか。
+  - 福岡で何を食べましたか。
+
+reviews_from: [day-plans, hotel-requests]

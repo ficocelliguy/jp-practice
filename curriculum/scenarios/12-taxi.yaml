@@ -1,0 +1,43 @@
+id: taxi
+type: scene
+stage: 2
+title: タクシー
+title_en: Taking a taxi
+place: 大阪の駅前のタクシー乗り場
+partner:
+  role: 運転手
+  gender: male
+  persona: 六十代のベテラン運転手。話好きで、気さく。
+goal_en: Tell the driver the hotel's address, ask how long it takes, stop at the right spot, and get a receipt.
+
+patterns: [made, te-kudasai, dono-kurai, kara-because, te-kara]
+
+produce: [住所, 領収書, 止める, 急ぐ, 着く, 重い]
+
+recognize:
+  - どちらまでですか
+  - シートベルトをお願いします
+  - 道が混んでますね
+  - この辺でよろしいですか
+  - ドアは自動で開きますので
+  - 領収書はご入用ですか
+
+opening: どうぞ。どちらまでですか。
+flow:
+  - the learner puts the suitcase in the trunk (heavy)
+  - destination; show or say the address
+  - how long; in a hurry?
+  - where exactly to stop (ここで止めてください)
+  - pay, receipt, thanks
+
+twists:
+  - 道が混んでいて、時間がかかる。
+  - 運転手が住所を知らない。近くに何があるか聞かれる。
+  - ホテルの入口が反対側。どこで止めるか聞かれる。
+  - 途中でコンビニに寄ってから、ホテルに行きたい。
+
+smalltalk:
+  - どこから来ましたか。
+  - 大阪で何を食べましたか。
+
+reviews_from: [directions, konbini]

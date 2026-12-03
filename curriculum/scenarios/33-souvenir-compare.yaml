@@ -1,0 +1,44 @@
+id: souvenir-compare
+type: scene
+stage: 4
+title: お土産を比べて選ぶ
+title_en: Comparing and choosing souvenirs
+place: 東京駅のお土産売り場
+partner:
+  role: 店員
+  gender: male
+  persona: 五十代のベテラン店員で、正直で、何でもはっきり言う。
+goal_en: Choose sweets to take home for your coworkers; compare two boxes by price, taste and how long they keep, then decide and say why.
+
+patterns: [yori-no-hou-ga, to-omoimasu, kara-because, ni-shimasu, ikura-desu-ka, ko-so-a]
+
+produce: [お土産, 一番, 甘い, 安い, 長い, 選ぶ, 決める, 持つ]
+
+recognize:
+  - こちらが一番人気です
+  - 賞味期限は二週間です
+  - 一箱に十二個入っています
+  - 何人ぐらいに配られますか
+  - 個包装なので、配りやすいですよ
+  - お持ち歩きのお時間はどのくらいですか
+
+opening: いらっしゃいませ。どうぞご覧ください。
+flow:
+  - greeting; say you're looking for souvenirs for coworkers
+  - he shows two boxes; ask about price and how many are inside
+  - compare; which is sweeter, cheaper, keeps longer (どっちのほうが長く持ちますか)
+  - say which one you think they'd like and why (〜と思います)
+  - decide (これにします); how many boxes
+  - bags, how long you'll carry it; pay
+
+twists:
+  - 安いほうは賞味期限が三日だけ。帰る日まで持たない。
+  - 一番人気のお菓子は売り切れ。
+  - 店員が「こちらは東京駅でしか買えません」と言う。
+  - 同じものを五つ買いたいが、三つしかない。
+
+smalltalk:
+  - お土産は、だれにあげるんですか。
+  - 日本のお菓子で、何が一番好きですか。
+
+reviews_from: [souvenir, depachika]

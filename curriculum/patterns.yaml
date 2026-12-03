@@ -1,0 +1,223 @@
+# Grammar patterns: frames with a slot, credited when used with any filler (CURRICULUM.md §2, §5).
+# rung: structure-ladder rung (CURRICULUM.md §3a), when the pattern is one of the sentence-building steps.
+# stage: where it's first expected.
+
+- id: o-kudasai
+  frame: 〜をください
+  en: please give me ~
+  example: 水をください。
+  stage: 1
+- id: o-onegaishimasu
+  frame: 〜をお願いします / 〜でお願いします
+  en: ~, please (orders, choices)
+  example: カードでお願いします。
+  stage: 1
+- id: wa-arimasu-ka
+  frame: 〜はありますか
+  en: do you have ~?
+  example: 英語のメニューはありますか。
+  stage: 1
+- id: ikura-desu-ka
+  frame: 〜はいくらですか
+  en: how much is ~?
+  example: これはいくらですか。
+  stage: 1
+- id: ni-shimasu
+  frame: 〜にします
+  en: I'll have ~ (decide)
+  example: ラーメンにします。
+  stage: 1
+- id: ko-so-a
+  frame: これ / それ / あれ (+ の + noun)
+  en: this / that / that over there
+  example: あれは何ですか。
+  stage: 1
+- id: counters
+  frame: noun + を + number-counter + ください
+  en: counting things you ask for
+  example: 切符を二枚ください。
+  stage: 1
+- id: masu-negative
+  frame: 〜ません / 〜はいりません
+  en: don't ~ / I don't need ~
+  example: 袋はいりません。
+  stage: 1
+- id: te-mo-ii-desu-ka
+  frame: 〜てもいいですか
+  en: may I ~?
+  example: 試着してもいいですか。
+  stage: 1
+- id: wa-doko-desu-ka
+  frame: 〜はどこですか
+  en: where is ~?
+  example: トイレはどこですか。
+  stage: 2
+- id: made
+  frame: 〜まで（お願いします）
+  en: to / as far as ~
+  example: 京都駅までお願いします。
+  stage: 2
+- id: ni-ikitai
+  frame: 〜に行きたいです
+  en: I want to go to ~
+  example: 浅草に行きたいです。
+  stage: 2
+- id: tai-desu
+  frame: verb-stem + たいです
+  en: want to ~
+  example: お寿司を食べたいです。
+  stage: 1
+- id: te-kudasai
+  frame: 〜てください
+  en: please (do) ~
+  example: ここで止めてください。
+  stage: 2
+- id: dono-kurai
+  frame: どのくらいかかりますか
+  en: how long / how much does it take?
+  example: 駅まで歩いてどのくらいかかりますか。
+  stage: 2
+- id: time-ni
+  frame: (time)に + verb
+  en: at (time)
+  example: 七時に起きます。
+  stage: 2
+- id: past-mashita
+  frame: 〜ました / 〜ませんでした
+  en: did / didn't
+  example: 財布をなくしました。
+  stage: 3
+- id: te-moraemasu-ka
+  frame: 〜てもらえますか
+  en: could you ~ for me?
+  example: 写真を撮ってもらえますか。
+  stage: 3
+- id: ga-itai
+  frame: 〜が痛いです
+  en: my ~ hurts
+  example: 頭が痛いです。
+  stage: 3
+- id: ja-nai-desu
+  frame: 〜じゃないです
+  en: it's not ~
+  example: これはわたしのじゃないです。
+  stage: 3
+- id: itsu-kara
+  frame: いつから〜
+  en: since when ~
+  example: 昨日の夜から熱があります。
+  stage: 3
+- id: kara-kimashita
+  frame: 〜から来ました
+  en: I'm from ~
+  example: アメリカから来ました。
+  stage: 1
+- id: ga-suki
+  frame: 〜が好きです / 〜が嫌いです
+  en: I like / dislike ~
+  example: 辛い食べ物が好きです。
+  stage: 1
+- id: wa-dou-deshita-ka
+  frame: 〜はどうでしたか
+  en: how was ~?
+  example: 京都はどうでしたか。
+  stage: 2
+- id: ta-koto-ga-aru
+  frame: 〜たことがあります
+  en: have done ~ before
+  example: 温泉に入ったことがあります。
+  stage: 3
+- id: tsumori
+  frame: 〜つもりです
+  en: plan to ~
+  example: 明日、大阪に行くつもりです。
+  stage: 3
+- id: n-desu-ga
+  frame: 〜んですが…
+  en: soft lead-in to a request or problem
+  example: 予約したいんですが…
+  stage: 4
+  rung: 7
+- id: koto-ga-dekiru
+  frame: 〜ことができます / potential form
+  en: can ~
+  example: カードで払うことができますか。
+  stage: 4
+- id: yori-no-hou-ga
+  frame: AよりBのほうが〜
+  en: B is more ~ than A
+  example: これよりあれのほうが安いです。
+  stage: 4
+- id: polite-refusal
+  frame: 〜はちょっと…
+  en: polite "no"
+  example: 明日はちょっと…
+  stage: 4
+
+# Structure ladder (CURRICULUM.md §3a)
+- id: add-time-place
+  frame: (time)、(place)で + verb
+  en: adding when / where
+  example: 明日、駅の近くで会いましょう。
+  stage: 1
+  rung: 2
+- id: te-linking
+  frame: 〜て、〜
+  en: and (then); linking actions
+  example: 駅に行って、切符を買います。
+  stage: 1
+  rung: 3
+- id: kara-because
+  frame: 〜から、〜
+  en: because ~, ~
+  example: 疲れたから、タクシーで行きます。
+  stage: 1
+  rung: 3
+- id: kedo-but
+  frame: 〜けど / 〜が、〜
+  en: ~, but ~
+  example: 美味しいけど、ちょっと高いです。
+  stage: 1
+  rung: 3
+- id: te-kara
+  frame: 〜てから、〜
+  en: after ~ing, ~
+  example: ご飯を食べてから、お寺に行きます。
+  stage: 2
+  rung: 4
+- id: mae-ni
+  frame: 〜前に、〜
+  en: before ~ing, ~
+  example: 寝る前に、お風呂に入ります。
+  stage: 2
+  rung: 4
+- id: toki
+  frame: 〜時、〜
+  en: when ~, ~
+  example: 日本に行った時、温泉に入りました。
+  stage: 3
+  rung: 4
+- id: tara
+  frame: 〜たら、〜
+  en: if / when ~, ~
+  example: 雨が降ったら、美術館に行きます。
+  stage: 3
+  rung: 4
+- id: noun-clause
+  frame: (clause) + noun
+  en: describing a noun with a clause
+  example: 昨日買ったお土産はどこですか。
+  stage: 3
+  rung: 5
+- id: to-omoimasu
+  frame: 〜と思います
+  en: I think ~
+  example: 明日は晴れると思います。
+  stage: 4
+  rung: 6
+- id: to-iimashita
+  frame: 〜と言いました
+  en: (someone) said ~
+  example: 店員さんは売り切れだと言いました。
+  stage: 4
+  rung: 6

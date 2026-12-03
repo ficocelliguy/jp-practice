@@ -1,0 +1,42 @@
+id: souvenir
+type: scene
+stage: 1
+title: お土産屋
+title_en: Buying souvenirs
+place: 浅草の仲見世のお土産屋
+partner:
+  role: 店員
+  gender: female
+  persona: 六十代の店員。おしゃべりで、とても親切。
+goal_en: Buy three boxes of sweets as gifts, have them wrapped with separate bags, and buy them tax-free.
+
+patterns: [ko-so-a, counters, ikura-desu-ka, o-onegaishimasu, kedo-but]
+
+produce: [お土産, 免税, 全部, パスポート, 包む, 買う, 可愛い, 軽い]
+
+recognize:
+  - ご自宅用ですか
+  - プレゼント用にお包みしましょうか
+  - 小分けの袋はお付けしますか
+  - 免税をご希望でしたら、パスポートをお願いします
+  - よろしければ、ご試食どうぞ
+
+opening: いらっしゃいませ。どうぞご覧ください。
+flow:
+  - greeting; the learner points at items (これ/それ/あれ) and asks prices
+  - choose how many
+  - for yourself or a gift? wrapping, small bags
+  - total (全部で), tax-free with passport
+  - pay and goodbye
+
+twists:
+  - 免税にはパスポートが必要だけど、ホテルに置いてきた。
+  - 棚にあるのは見本だけ。同じものは奥から持ってくる。
+  - 割れ物なので、包むのに少し時間がかかる。
+  - 小分けの袋が何枚要るか聞かれる。
+
+smalltalk:
+  - どなたへのお土産ですか。
+  - 日本のお菓子は好きですか。
+
+reviews_from: [konbini]

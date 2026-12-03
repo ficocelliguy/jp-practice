@@ -1,0 +1,42 @@
+id: directions
+type: scene
+stage: 2
+title: 道を聞く
+title_en: Asking for directions on the street
+place: 京都の住宅街の道
+partner:
+  role: 通りがかりの人
+  gender: male
+  persona: 七十代のおじいさん。ゆっくり話すけど、話が長い。
+goal_en: Ask a passer-by the way to a temple, check the route back, and find out how far it is.
+
+patterns: [wa-doko-desu-ka, ni-ikitai, dono-kurai, te-kudasai, te-linking, te-kara]
+
+produce: [まっすぐ, 右, 左, 信号, 曲がる, 渡る, 近く, 遠い]
+
+recognize:
+  - この道をまっすぐ行って、突き当たりを右です
+  - 二つ目の角を左に曲がってください
+  - 信号を渡って、すぐです
+  - 歩いて五分ぐらいですよ
+  - よかったら、一緒に行きましょうか
+
+opening: はい、何でしょう。
+flow:
+  - すみません; the learner asks the way to a place
+  - directions (straight, turn, traffic light)
+  - the learner repeats the route back (〜て、〜て)
+  - is it far? how many minutes on foot?
+  - thanks
+
+twists:
+  - その人もこの辺はよく知らない。近くの交番を教えてくれる。
+  - 工事で道が通れない。違う道を教えてもらう。
+  - 目印はコンビニ。「コンビニの角を左」と言われる。
+  - 遠いので、バスをすすめられる。
+
+smalltalk:
+  - 日本語、上手ですね。
+  - どこから来たんですか。
+
+reviews_from: [transfer, konbini]

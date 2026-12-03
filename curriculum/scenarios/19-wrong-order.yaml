@@ -1,0 +1,44 @@
+id: wrong-order
+type: scene
+stage: 3
+title: 注文が違う
+title_en: The wrong dish arrives
+place: 大阪の定食屋
+partner:
+  role: 店員
+  gender: male
+  persona: 二十歳ぐらいのアルバイトで、元気だけど、ちょっとあわてやすい。
+goal_en: Tell the server this isn't what you ordered, say what you did order, and decide whether to wait or change your order.
+
+patterns: [ja-nai-desu, past-mashita, masu-negative, noun-clause, kedo-but, ni-shimasu]
+
+produce: [頼む, 違う, 来る, 待つ, 注文, 辛い, 魚]
+
+recognize:
+  - お待たせしました。麻婆豆腐定食です
+  - 大変失礼しました
+  - ご注文を確認させていただきます
+  - すぐにお作りします
+  - 十分ほどお時間いただいてもよろしいですか
+  - こちら、サービスです
+
+opening: お待たせしました。麻婆豆腐定食です。
+flow:
+  - the server brings a spicy dish you didn't order
+  - say it's not yours (これは頼んでいません / 私のじゃないです)
+  - say what you ordered (焼き魚定食を頼みました)
+  - the server apologizes and asks you to wait about ten minutes
+  - decide; wait, or change to something faster
+  - the right dish arrives; thanks; check the bill at the register
+
+twists:
+  - 焼き魚定食はもう売り切れ。ほかのものを選ぶ。
+  - 十五分ぐらいかかると言われる。時間がないので、ほかのものにする。
+  - 会計の時、頼んでいない飲み物がレシートに入っている。
+  - 店員がおわびに、デザートをサービスしてくれる。
+
+smalltalk:
+  - 辛い料理は苦手ですか。
+  - 日本の料理で何が一番好きですか。どうしてですか。
+
+reviews_from: [restaurant-order, ramen]

@@ -6,6 +6,7 @@ import { Listener, sttSupported, type SttError } from "./stt";
 import { Speaker, defaultCloudChoice, loadCloudVoices, loadVoices, type CloudVoice, type Engine, type Tag } from "./tts";
 import { Recorder, toWav16k } from "./recorder";
 import { streamTurn, type LineTag, type Message, type TurnTimings } from "./turn";
+import { LookupSheet, annotate, renderPlain, renderTokens, type Token } from "./lookup";
 
 // ---------- settings ----------
 interface Settings {
@@ -22,6 +23,7 @@ interface Settings {
   englishVoice: string;
   audioOnly: boolean;
   dualAsr: boolean;
+  furigana: boolean;
 }
 const DEFAULTS: Settings = {
   passcode: "",
@@ -36,7 +38,8 @@ const DEFAULTS: Settings = {
   teacherVoice: "",
   englishVoice: "",
   audioOnly: false,
-  dualAsr: true,
+  dualAsr: false, // a second mic stream can starve Chrome's recognizer on Android (seen on the Pixel)
+  furigana: true,
 };
 const settings: Settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") };
 const saveSettings = () => localStorage.setItem("settings", JSON.stringify(settings));
@@ -52,7 +55,9 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const statusEl = $("status");
 const statusLabel = $("status-label");
 const liveEl = $("live");
+const micEl = $("mic");
 const startBtn = $<HTMLButtonElement>("start");
+const pauseBtn = $<HTMLButtonElement>("pause");
 const transcriptEl = $("transcript");
 const latencyEl = $("latency");
 const logBody = $("log-body");
@@ -70,6 +75,7 @@ let nudged = false;
 let patienceTimer: number | undefined;
 let restartTimes: number[] = [];
 let abortCtl: AbortController | null = null;
+let streaming = false; // a reply is still arriving
 let wakeLock: WakeLockSentinel | null = null;
 interface TurnLog {
   n: number;
@@ -111,8 +117,36 @@ applyVoiceSettings();
 
 const recorder = new Recorder();
 
+// Mic diagnostics: how far the current recognizer got, plus a watchdog for one that goes silent.
+const MIC_STAGE = { start: "mic: starting…", audio: "mic: open, waiting for sound", sound: "mic: hearing sound", speech: "mic: hearing speech" };
+let lastSttEventAt = 0;
+function sttEvent() {
+  lastSttEventAt = performance.now();
+}
+window.setInterval(() => {
+  if (state !== "listening") return;
+  // Chrome normally ends a recognizer within ~8 s of silence (and we restart it). No event at all for
+  // 15 s means it died quietly: restart it.
+  if (performance.now() - lastSttEventAt > 15_000 && !utterance) {
+    micEl.textContent = "mic: recognizer stuck, restarting…";
+    sttEvent();
+    listener.abort();
+    restartRecognizer();
+  }
+}, 3000);
+
 const listener = new Listener({
+  onStage(stage) {
+    sttEvent();
+    micEl.textContent = MIC_STAGE[stage];
+    // Start the side recording only once the recognizer holds the mic. Opening a second stream first
+    // left the recognizer with no audio on the Pixel. One recording spans the whole turn, across restarts.
+    if (stage === "audio" && state === "listening" && settings.dualAsr && listener.lang === "ja-JP" && !recorder.active) {
+      void recorder.start();
+    }
+  },
   onPartial(text) {
+    sttEvent();
     if (state !== "listening") return;
     if (text) {
       lastSpeechAt = performance.now();
@@ -121,6 +155,7 @@ const listener = new Listener({
     liveEl.textContent = utterance + text;
   },
   onFinal(text) {
+    sttEvent();
     if (state !== "listening") return;
     utterance += text;
     lastSpeechAt = performance.now();
@@ -128,6 +163,7 @@ const listener = new Listener({
     liveEl.textContent = utterance;
   },
   onEnd() {
+    sttEvent();
     if (state !== "listening") return;
     if (utterance.trim()) {
       // Patience window: keep listening; submit only if nothing more is said.
@@ -147,6 +183,8 @@ const listener = new Listener({
     restartRecognizer();
   },
   onError(code: SttError) {
+    sttEvent();
+    if (code !== "aborted") micEl.textContent = `mic: ${code}`;
     if (code === "no-speech" || code === "aborted") return; // onEnd follows and restarts
     if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") {
       stop(`マイクが使えません (${code})`);
@@ -163,6 +201,8 @@ function setState(s: State) {
   statusLabel.textContent =
     { idle: "スタートを押してください", listening: listener.lang === "en-US" ? "Listening (English)…" : "聞いています…", thinking: "考え中…", speaking: "話しています", paused: "一時停止中" }[s];
   startBtn.textContent = s === "idle" ? "Start lesson" : s === "paused" ? "Resume" : "Stop";
+  pauseBtn.hidden = s === "idle" || s === "paused";
+  if (s !== "listening") micEl.textContent = "";
 }
 
 /** Restart the recognizer, backing off if Chrome keeps ending it immediately. */
@@ -198,7 +238,6 @@ function listen() {
   } catch (e) {
     note(`listen failed: ${(e as Error).message}`);
   }
-  if (settings.dualAsr && listener.lang === "ja-JP") void recorder.start();
 }
 
 function submitUtterance() {
@@ -213,7 +252,12 @@ function submitUtterance() {
   nudged = false;
   if (spokeEnglish) return sendTurn(`[EN] ${heard}`, heard);
   if (handleCommand(heard)) return;
-  if (ENGLISH_TRIGGER.test(heard) || looksLikeEnglish(heard)) return dualTranscribe(heard, recording);
+  if (settings.dualAsr && (ENGLISH_TRIGGER.test(heard) || looksLikeEnglish(heard))) return dualTranscribe(heard, recording);
+  // No side recording: English the Japanese recognizer mangled gets a retry with the English recognizer.
+  if (looksLikeEnglish(heard)) {
+    addLine("you", heard);
+    return askForEnglish("Say that again in English.");
+  }
   sendTurn(heard, heard);
 }
 
@@ -348,6 +392,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   };
 
   abortCtl = new AbortController();
+  streaming = true;
   try {
     await streamTurn(
       history,
@@ -366,10 +411,11 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
           note(`Error: ${text}`);
           return;
         }
-        if (state === "thinking") setState("speaking");
         replyLines.push(`[${tag}] ${text}`);
         lastReply.push({ tag, text });
         addLine(tag, text);
+        if (state === "paused" || state === "idle") return; // held: show the text, don't speak it
+        if (state === "thinking") setState("speaking");
         speaker.speak(tag, text);
       },
       timings,
@@ -377,6 +423,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   } catch (e) {
     if ((e as Error).name === "AbortError") {
       // Paused/stopped mid-reply: keep history alternating user/assistant.
+      streaming = false;
       if (replyLines.length) history.push({ role: "assistant", content: replyLines.join("\n") });
       else history.pop();
       return;
@@ -385,6 +432,8 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
     note(`Network error: ${(e as Error).message}`);
   }
   streamDone = true;
+  streaming = false;
+  void flushAnnotations();
 
   if (timings.firstByteAt) log.requestToFirstByteMs = Math.round(timings.firstByteAt - timings.requestAt);
   if (timings.firstPieceAt) log.requestToFirstPieceMs = Math.round(timings.firstPieceAt - timings.requestAt);
@@ -411,7 +460,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
 async function start() {
   if (!sttSupported()) return note("This browser has no speech recognition. Use Chrome on Android.");
   if (!settings.passcode) {
-    (document.getElementById("settings") as HTMLDetailsElement).open = true;
+    settingsDialog.showModal();
     return note("Enter the passcode in Settings first.");
   }
   speaker.unlock(); // inside the tap gesture
@@ -433,11 +482,46 @@ function pause(reason: string) {
   note(reason);
 }
 
+/** Pause button: stop talking and listening so the transcript can be read. A reply still arriving keeps
+ *  appearing on screen, silently. */
+function hold() {
+  clearTimeout(patienceTimer);
+  listener.abort();
+  recorder.discard();
+  speaker.cancel();
+  speaker.onIdle = null;
+  setState("paused");
+}
+
 function resume() {
+  speaker.cancel(); // a replayed line would otherwise be heard by the mic
   speaker.unlock();
   requestWakeLock();
   nudged = false;
+  if (streaming) {
+    // The reply is still arriving: speak the rest of it, then listen (sendTurn does that when it ends).
+    setState("thinking");
+    speaker.onIdle = () => !streaming && state === "speaking" && listen();
+    return;
+  }
   listen();
+}
+
+/** Replay one transcript line in its own voice. Interrupts whatever is playing. */
+function replayLine(tag: Tag, text: string) {
+  speaker.unlock();
+  if (state === "thinking" || state === "speaking") hold();
+  speaker.cancel();
+  if (state === "listening") {
+    clearTimeout(patienceTimer);
+    listener.abort();
+    recorder.discard();
+    setState("speaking");
+    speaker.onIdle = () => state === "speaking" && listen();
+  } else {
+    speaker.onIdle = null;
+  }
+  speaker.speak(tag, text);
 }
 
 function stop(reason?: string) {
@@ -451,6 +535,8 @@ function stop(reason?: string) {
   setState("idle");
   if (reason) note(reason);
 }
+
+pauseBtn.addEventListener("click", hold);
 
 startBtn.addEventListener("click", () => {
   if (state === "idle") start();
@@ -472,20 +558,73 @@ async function requestWakeLock() {
 
 // ---------- rendering ----------
 const LABEL: Record<string, string> = { you: "You", "you-en": "You (EN)", P: "店員", T: "先生", TE: "Teacher", R: "Say:" };
+/** The Japanese speaker names are fixed, so they get their word lookups without an annotate call. */
+const NAME_TOKENS: Record<string, Token> = {
+  P: { s: "店員", r: "てんいん", b: "", g: "shop clerk; store employee", n: "店 (shop) + 員 (member, staff)." },
+  T: { s: "先生", r: "せんせい", b: "", g: "teacher", n: "先 (ahead) + 生 (life): one born before you. Also used for doctors and other experts." },
+};
 function addLine(kind: string, text: string) {
   const row = document.createElement("div");
   row.className = `line line-${kind}`;
   const who = document.createElement("span");
   who.className = "who";
-  who.textContent = LABEL[kind] ?? kind;
+  const name = NAME_TOKENS[kind];
+  if (name) {
+    who.lang = "ja";
+    renderTokens(who, name.s, [name]);
+  } else who.textContent = LABEL[kind] ?? kind;
   const body = document.createElement("span");
   body.className = "text";
-  body.lang = kind === "TE" ? "en" : "ja";
-  body.textContent = text;
+  const japanese = JAPANESE_KINDS.has(kind) && /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(text);
+  body.lang = japanese ? "ja" : "en";
+  if (japanese) {
+    renderPlain(body, text);
+    pendingAnnotations.push({ el: body, text });
+  } else body.textContent = text;
   row.append(who, body);
+  if (kind === "P" || kind === "T" || kind === "TE" || kind === "R") {
+    const play = document.createElement("button");
+    play.type = "button";
+    play.className = "replay";
+    play.setAttribute("aria-label", "Replay this line");
+    play.textContent = "▶︎";
+    play.addEventListener("click", () => replayLine(kind, text));
+    row.append(play);
+  }
   transcriptEl.append(row);
   row.scrollIntoView({ block: "end", behavior: "smooth" });
 }
+
+// ---------- word lookup ----------
+const JAPANESE_KINDS = new Set(["you", "P", "T", "R"]);
+let pendingAnnotations: { el: HTMLElement; text: string }[] = [];
+
+/** Adds furigana and tappable words to the lines shown since the last call (one request per turn). */
+async function flushAnnotations() {
+  const batch = pendingAnnotations.splice(0, 16);
+  if (!batch.length || !settings.passcode) return;
+  try {
+    const lines = await annotate(
+      batch.map((b) => b.text.slice(0, 300)),
+      settings.passcode,
+    );
+    batch.forEach((b, i) => b.el.isConnected && lines[i]?.length && renderTokens(b.el, b.text, lines[i]));
+  } catch (e) {
+    console.warn("annotate failed", e);
+  }
+  if (pendingAnnotations.length) void flushAnnotations();
+}
+
+new LookupSheet(transcriptEl, {
+  speak(text) {
+    if (state !== "idle" && state !== "paused") return false; // the mic would hear it
+    speaker.cancel();
+    speaker.unlock();
+    speaker.onIdle = null;
+    speaker.speak("P", text);
+    return true;
+  },
+});
 
 function note(text: string) {
   addLine("note", text);
@@ -524,7 +663,15 @@ function renderLog() {
   );
 }
 
-// ---------- settings form ----------
+// ---------- settings menu ----------
+const settingsDialog = $<HTMLDialogElement>("settings");
+$("open-settings").addEventListener("click", () => settingsDialog.showModal());
+$("close-settings").addEventListener("click", () => settingsDialog.close());
+// A tap on the backdrop (outside the panel) closes it.
+settingsDialog.addEventListener("click", (e) => {
+  if (e.target === settingsDialog) settingsDialog.close();
+});
+
 const form = $<HTMLFormElement>("settings-form");
 function syncSettingsForm() {
   for (const [k, v] of Object.entries(settings)) {
@@ -534,6 +681,7 @@ function syncSettingsForm() {
     else el.value = String(v);
   }
   document.body.classList.toggle("audio-only", settings.audioOnly);
+  document.body.classList.toggle("no-furigana", !settings.furigana);
   $("rate-value").textContent = settings.rate.toFixed(2);
   $("patience-value").textContent = `${(settings.patienceMs / 1000).toFixed(1)}s`;
 }
@@ -554,6 +702,7 @@ form.addEventListener("input", () => {
   settings.englishVoice = String(f.get("englishVoice") ?? "");
   settings.audioOnly = f.get("audioOnly") === "on";
   settings.dualAsr = f.get("dualAsr") === "on";
+  settings.furigana = f.get("furigana") === "on";
   applyVoiceSettings();
   saveSettings();
   syncSettingsForm();

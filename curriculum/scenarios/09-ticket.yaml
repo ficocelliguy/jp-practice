@@ -1,0 +1,42 @@
+id: ticket
+type: scene
+stage: 2
+title: 駅で切符とICカード
+title_en: Buying a ticket and topping up an IC card
+place: 東京駅の切符売り場
+partner:
+  role: 駅員
+  gender: male
+  persona: 四十代の駅員。きちんとしていて、少し硬い。
+goal_en: Buy a one-way ticket to Kamakura and find out how to top up your IC card.
+
+patterns: [made, counters, ikura-desu-ka, o-onegaishimasu, te-kara]
+
+produce: [切符, 片道, 往復, チャージ, 買う, 使う, 高い]
+
+recognize:
+  - どちらまでですか
+  - 片道でよろしいですか
+  - 九百五十円になります
+  - チャージはあちらの機械でお願いします
+  - こちら、お釣りです
+
+opening: はい、どうされましたか。
+flow:
+  - the learner says where they're going (〜まで)
+  - one way or round trip; how many tickets
+  - price; pay
+  - ask whether the IC card works there and where to top it up
+  - thanks
+
+twists:
+  - 機械が新しいお札を受け付けない。
+  - ICカードの残高が足りなくて、改札で止まる。
+  - 子供の切符も買う。
+  - 窓口が閉まっていて、機械で買う方法を教えてもらう。
+
+smalltalk:
+  - 鎌倉は初めてですか。
+  - 今日はこれから観光ですか。
+
+reviews_from: [konbini]

@@ -1,0 +1,43 @@
+id: restaurant-order
+type: scene
+stage: 1
+title: レストランで注文と会計
+title_en: Ordering and paying at a restaurant
+place: 居酒屋風の和食レストラン
+partner:
+  role: 店員
+  gender: male
+  persona: 三十代の店員。元気で、声が大きい。
+goal_en: Ask for a recommendation, order food and drinks, then ask for the bill and pay separately.
+
+patterns: [ni-shimasu, o-onegaishimasu, wa-arimasu-ka, kara-because, te-linking]
+
+produce: [おすすめ, お会計, 別々, 一緒に, 頼む, 払う, 美味しい]
+
+recognize:
+  - ご注文はお決まりですか
+  - お飲み物はいかがなさいますか
+  - 以上でよろしいですか
+  - お下げしてもよろしいですか
+  - お会計はご一緒でよろしいですか
+  - レジでお願いします
+
+opening: お待たせしました。ご注文はお決まりですか。
+flow:
+  - ask what's recommended
+  - order a main dish and drinks
+  - anything else? (以上でよろしいですか)
+  - food arrives; plates cleared
+  - ask for the bill; together or separate; pay
+
+twists:
+  - 頼んだ料理が今日はもう終わった。
+  - カードが使えない。現金だけ。
+  - 料理にエビが入っている。アレルギーがあるか聞かれる。
+  - 別々の会計ができない。一緒に払うしかない。
+
+smalltalk:
+  - お口に合いましたか。
+  - 日本の料理で何が好きですか。
+
+reviews_from: [restaurant-entry, konbini]

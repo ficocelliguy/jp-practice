@@ -1,0 +1,129 @@
+word	reading	pri	note	hook	jmdict
+丼	どんぶり	1	rice bowl dish		
+牛丼	ぎゅうどん	1	beef rice bowl		
+親子丼	おやこどん	2	chicken-and-egg rice bowl		
+カツ丼	かつどん	2	pork cutlet rice bowl		
+天丼	てんどん	2	tempura rice bowl		
+天ぷら	てんぷら	1	tempura		
+焼き鳥	やきとり	1	grilled chicken skewers		
+お好み焼き	おこのみやき	2	savory pancake		
+たこ焼き	たこやき	2	octopus balls		
+うどん	うどん	1	udon noodles		
+そば	そば	1	soba noodles		1238460
+焼きそば	やきそば	2	fried noodles		
+刺身	さしみ	1	sashimi		
+味噌汁	みそしる	1	miso soup		
+餃子	ぎょうざ	1	dumplings; gyoza		
+カレー	カレー	1	curry		
+とんかつ	とんかつ	2	pork cutlet		
+唐揚げ	からあげ	1	fried chicken		
+すき焼き	すきやき	2	sukiyaki		
+しゃぶしゃぶ	しゃぶしゃぶ	3	shabu-shabu		
+焼肉	やきにく	1	grilled meat; BBQ		
+おでん	おでん	3	oden stew		
+回転寿司	かいてんずし	2	conveyor-belt sushi		
+おにぎり	おにぎり	1	rice ball		
+焼き魚	やきざかな	2	grilled fish		
+揚げ物	あげもの	2	fried food		
+漬物	つけもの	2	pickles		
+納豆	なっとう	2	natto		
+豆腐	とうふ	1	tofu		
+枝豆	えだまめ	2	edamame		
+サラダ	サラダ	2	salad		
+スープ	スープ	2	soup		
+サンドイッチ	サンドイッチ	2	sandwich		
+
+米	こめ	2	rice (uncooked)	comb (kome) the rice for bugs	
+味噌	みそ	2	miso		
+海老	えび	2	shrimp	Abby (ebi) peels a shrimp	
+蟹	かに	2	crab	a canny (kani) crab sidesteps the trap	
+鮭	さけ	2	salmon		
+鮪	まぐろ	3	tuna		
+貝	かい	3	shellfish		
+玉ねぎ	たまねぎ	2	onion		
+人参	にんじん	2	carrot	a ninja (ninjin) eats carrots for night vision	
+じゃがいも	じゃがいも	2	potato		
+キャベツ	キャベツ	3	cabbage		
+きのこ	きのこ	3	mushroom		
+ねぎ	ねぎ	3	green onion		
+海苔	のり	2	seaweed (nori)		
+わさび	わさび	2	wasabi		
+生姜	しょうが	3	ginger		
+にんにく	にんにく	2	garlic		
+油	あぶら	2	oil	abracadabra (abura): a pan of oil appears	
+酢	す	3	vinegar		
+胡椒	こしょう	3	pepper		
+ソース	ソース	2	sauce		
+チーズ	チーズ	3	cheese		
+りんご	りんご	2	apple		
+みかん	みかん	2	mandarin orange		
+いちご	いちご	2	strawberry		
+桃	もも	3	peach		
+
+甘口	あまくち	2	mild; sweet (style)		
+辛口	からくち	2	spicy; dry (sake)		
+塩味	しおあじ	2	salty flavor		
+薄味	うすあじ	3	lightly seasoned		
+香り	かおり	2	aroma		
+匂い	におい	2	smell	knee oil (nioi) smells bad	
+食感	しょっかん	3	texture (food)		
+旨味	うまみ	3	savory taste; umami		
+
+材料	ざいりょう	2	ingredients		
+作り方	つくりかた	2	how to make; recipe		
+食事	しょくじ	1	meal (〜する)		
+夕食	ゆうしょく	2	dinner (formal)		
+昼食	ちゅうしょく	2	lunch (formal)		
+外食	がいしょく	2	eating out (〜する)		
+おやつ	おやつ	2	snack (between meals)		
+生	なま	1	raw; draft (beer)		
+生ビール	なまビール	1	draft beer		
+
+乾杯	かんぱい	1	cheers; toast (〜する)	raise a can and a pie (kanpai): cheers!	
+お通し	おとおし	2	izakaya starter (cover charge)		
+飲み放題	のみほうだい	1	all-you-can-drink		
+食べ放題	たべほうだい	1	all-you-can-eat		
+おかわり	おかわり	1	refill; second helping (〜する)		
+お冷	おひや	2	cold water (restaurant)		
+おしぼり	おしぼり	2	wet hand towel		
+取り皿	とりざら	2	small sharing plate		
+割り箸	わりばし	2	disposable chopsticks		
+スプーン	スプーン	2	spoon		
+フォーク	フォーク	2	fork		
+茶碗	ちゃわん	2	rice bowl (dish)		
+個室	こしつ	2	private room	cozy sheets (koshitsu) in a private room	
+禁煙	きんえん	1	non-smoking		
+喫煙	きつえん	2	smoking		
+カウンター	カウンター	2	counter (seats)		
+座敷	ざしき	3	tatami seating		
+店内	てんない	1	in the store; eat-in		
+ラストオーダー	ラストオーダー	2	last order		
+割り勘	わりかん	2	splitting the bill		
+おごり	おごり	2	treat (someone pays)		
+並	なみ	2	regular size		
+食堂	しょくどう	2	cafeteria; diner		
+
+お菓子	おかし	1	sweets; snacks		
+デザート	デザート	1	dessert		
+ケーキ	ケーキ	2	cake		
+チョコレート	チョコレート	2	chocolate		
+和菓子	わがし	2	Japanese sweets		
+団子	だんご	2	dumpling on a skewer		
+餅	もち	2	rice cake		
+せんべい	せんべい	3	rice cracker		
+かき氷	かきごおり	2	shaved ice		
+抹茶	まっちゃ	1	matcha		
+
+日本酒	にほんしゅ	1	sake		
+焼酎	しょうちゅう	2	shochu		
+梅酒	うめしゅ	2	plum wine		
+ワイン	ワイン	2	wine		
+ハイボール	ハイボール	2	whisky highball		
+チューハイ	チューハイ	3	shochu highball		
+水割り	みずわり	3	(liquor) with water		
+緑茶	りょくちゃ	2	green tea		
+麦茶	むぎちゃ	2	barley tea		
+ウーロン茶	ウーロンちゃ	2	oolong tea		
+炭酸	たんさん	2	carbonation; fizzy		
+お湯	おゆ	1	hot water
+鍋	なべ	2	hot pot; pot
