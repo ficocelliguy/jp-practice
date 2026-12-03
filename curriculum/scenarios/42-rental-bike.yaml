@@ -1,0 +1,42 @@
+id: rental-bike
+type: scene
+stage: 2
+title: レンタサイクル
+title_en: Renting a bicycle for the day
+place: 奈良の駅の近くのレンタサイクル店
+partner:
+  role: 店のおばさん
+  gender: female
+  persona: 六十代のおばさん。世話好きで、おすすめのコースを話したがる。
+goal_en: Rent a bike for the day, ask when to return it and where to park, and get a recommended route.
+
+patterns: [te-mo-ii-desu-ka, time-ni, ni-ikitai, mae-ni, te-kudasai]
+
+produce: [自転車, 借りる, 返す, 止める, 鍵, 一日, 便利]
+
+recognize:
+  - 一日千円です
+  - 五時までに返してください
+  - 身分証明書をお願いします
+  - 駐輪場に止めてくださいね
+  - 公園の中は自転車に乗れません
+  - 鹿に気をつけてね
+
+opening: こんにちは。自転車ですか。
+flow:
+  - you want to rent a bike for one day; price
+  - ID; choose a bike (with a basket, smaller size)
+  - what time to return it (何時までに返しますか)
+  - where you can and can't park or ride
+  - she recommends a route; thanks
+
+twists:
+  - 電動自転車もあって、値段が違う。どちらにするか決める。
+  - 五時に返せないかもしれない。遅れたらどうなるか聞く。
+  - 鍵のかけ方がわからなくて、教えてもらう。
+
+smalltalk:
+  - 今日はどこに行く予定ですか。
+  - 自転車はよく乗りますか。
+
+reviews_from: [tourist-info, directions]

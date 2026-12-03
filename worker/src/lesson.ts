@@ -305,7 +305,8 @@ export async function pickLesson(
     // Small talk is woven in: a chat when the last two sessions were both roleplay scenes.
     const chatDue = recent.length >= 2 && recent.slice(0, 2).every((s) => s.type === "scene");
     const nextChat = unrun.find((s) => s.type === "chat" && s.stage <= Math.max(stage, 1));
-    const nextScene = unrun.find((s) => s.type === "scene");
+    // Lowest stage first, so scenes added later to an earlier stage aren't queued behind stage 4.
+    const nextScene = unrun.find((s) => s.type === "scene" && s.stage === stage);
     if (lastWasNew && replay) {
       scene = replay;
       reason = `Replay (last run ${progress.get(replay.id)!.last_run}).`;

@@ -1,0 +1,43 @@
+id: izakaya
+type: scene
+stage: 1
+title: 居酒屋
+title_en: Ordering drinks and small plates at an izakaya
+place: 新宿の路地裏の小さい居酒屋、夜
+partner:
+  role: 店員
+  gender: male
+  persona: 二十代のアルバイト。元気で声が大きくて、早口。
+goal_en: Order a first drink, a few small plates to share, one more round, and pay before last order.
+
+patterns: [o-kudasai, counters, ni-shimasu, wa-arimasu-ka, te-linking]
+
+produce: [ビール, 枝豆, 焼き鳥, 〜杯, 頼む, 飲む, 冷たい]
+
+recognize:
+  - お飲み物はお決まりですか
+  - とりあえず生でよろしいですか
+  - こちら、お通しです
+  - タレと塩、どちらにしますか
+  - ラストオーダーになりますが、よろしいですか
+  - お会計、ご一緒でよろしいですか
+
+opening: いらっしゃいませー！何名様ですか。
+flow:
+  - number of people, seated at the counter
+  - first drink (とりあえず〜); the waiter brings お通し
+  - order two or three plates; 焼き鳥 with タレ or 塩
+  - one more drink (もう一杯)
+  - last order called; pay and thanks (ごちそうさまでした)
+
+twists:
+  - お通しを頼んでいないのに出てくる。何か聞くと「席料のようなものです」と言われる。
+  - 生ビールが切れていて、瓶ビールしかない。
+  - 焼き鳥の盛り合わせは「五本から」と言われる。
+  - 飲み放題にするかどうか聞かれる。
+
+smalltalk:
+  - 日本のお酒、飲んだことありますか。
+  - どの料理が一番おいしかったですか。
+
+reviews_from: [restaurant-order]

@@ -1,0 +1,42 @@
+id: shrine
+type: scene
+stage: 2
+title: 神社でお守りとおみくじ
+title_en: At a shrine - charms, fortunes and the stamp book
+place: 京都の神社の授与所
+partner:
+  role: 巫女さん
+  gender: female
+  persona: 二十代の巫女さん。静かで、ていねいに、ゆっくり説明する。
+goal_en: Ask what a charm is for, buy one, draw a fortune and ask what it means, and get a goshuin stamp.
+
+patterns: [wa-arimasu-ka, ko-so-a, te-mo-ii-desu-ka, ikura-desu-ka, toki]
+
+produce: [お守り, 引く, 結ぶ, 健康, 安全, いい, 選ぶ]
+
+recognize:
+  - こちらは交通安全のお守りです
+  - おみくじは一回二百円です
+  - 箱を振って、番号の棒を出してください
+  - 大吉ですね、おめでとうございます
+  - 悪い結果の時は、あちらに結んでください
+  - 御朱印帳をお預かりします
+
+opening: お参りお疲れさまでした。どうぞご覧ください。
+flow:
+  - ask which charm is for what (これは何のお守りですか)
+  - buy one for yourself and one for family
+  - draw an omikuji; ask what the result means
+  - where to tie it
+  - ask for a goshuin; wait; pay; thanks
+
+twists:
+  - おみくじが凶。巫女さんが「結んでいけば大丈夫です」と言う。
+  - 英語のおみくじもあると言われる。どちらにするか選ぶ。
+  - 御朱印は今日は書き置きしかないと言われる。
+
+smalltalk:
+  - お参りの仕方は知っていましたか。
+  - どなたにお守りをあげるんですか。
+
+reviews_from: [souvenir]

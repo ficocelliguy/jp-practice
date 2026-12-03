@@ -1,0 +1,42 @@
+id: phone-trouble
+type: scene
+stage: 3
+title: スマホが使えない
+title_en: Phone trouble at an electronics store - charger and SIM
+place: 秋葉原の家電量販店の携帯コーナー
+partner:
+  role: 店員
+  gender: male
+  persona: 二十代の店員。機械に詳しくて、説明が少し速い。
+goal_en: Explain your phone won't charge or connect, buy the right charger, and ask about a SIM or Wi-Fi.
+
+patterns: [ga-itai, n-desu-ga, past-mashita, koto-ga-dekiru, wa-arimasu-ka]
+
+produce: [充電, 使う, 繋がる, 壊れる, 買う, 古い, 新しい]
+
+recognize:
+  - どんな症状ですか
+  - 機種は何ですか
+  - こちらの充電器なら使えます
+  - 海外の方向けのSIMカードもございます
+  - 設定、こちらでしましょうか
+  - 保証書は箱の中に入っています
+
+opening: いらっしゃいませ。何かお探しですか。
+flow:
+  - your phone won't charge since this morning (今朝から充電できないんです)
+  - show the phone; which model
+  - buy the right charger or cable; price
+  - can't connect to the internet; ask about a SIM card or pocket Wi-Fi
+  - ask him to set it up; thanks
+
+twists:
+  - 充電器ではなく、ケーブルが壊れていた。
+  - SIMカードはパスポートがないと買えない。
+  - 店員が早口なので、もう一度ゆっくり説明してもらう。
+
+smalltalk:
+  - 秋葉原は初めてですか。何か買いましたか。
+  - 日本のスマホ、使ったことありますか。
+
+reviews_from: [clothing, money-exchange]

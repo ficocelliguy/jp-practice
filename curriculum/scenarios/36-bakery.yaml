@@ -1,0 +1,42 @@
+id: bakery
+type: scene
+stage: 1
+title: パン屋
+title_en: Bakery - trays, tongs and heating up a pastry
+place: 神戸の駅前のパン屋、朝
+partner:
+  role: 店員
+  gender: female
+  persona: 三十代の店員。ていねいで、にこにこしている。
+goal_en: Ask what a bread is, pick a few, have one warmed up, and pay with an IC card.
+
+patterns: [ko-so-a, wa-arimasu-ka, o-kudasai, te-mo-ii-desu-ka, kara-because]
+
+produce: [パン, 甘い, 温める, 選ぶ, 入る, 〜個, これ]
+
+recognize:
+  - トレイとトングをお使いください
+  - 中にカレーが入っています
+  - 温めますか
+  - 袋はお分けしますか
+  - こちら、焼きたてです
+  - タッチをお願いします
+
+opening: いらっしゃいませ。焼きたてのメロンパン、ございます。
+flow:
+  - greeting; the learner asks what is inside a bread (これは何が入っていますか)
+  - choose two or three; ask which is sweet and which isn't
+  - pay; warm one up? separate bags?
+  - pay by IC card (タッチ)
+  - thanks
+
+twists:
+  - 欲しいパンは今焼いていて、あと十分かかる。
+  - 甘くないパンを聞くと、店員がおすすめを二つ言う。どちらか選ぶ。
+  - ICカードが使えなくて、現金で払う。
+
+smalltalk:
+  - 日本のパン、どうですか。
+  - 朝ご飯ですか。
+
+reviews_from: [konbini, cafe]

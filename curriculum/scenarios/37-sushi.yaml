@@ -1,0 +1,42 @@
+id: sushi
+type: scene
+stage: 1
+title: 寿司屋のカウンター
+title_en: Sushi counter - ordering from the chef
+place: 金沢の市場の近くの寿司屋のカウンター
+partner:
+  role: 板前
+  gender: male
+  persona: 六十代の板前。無口だけど、魚の話になると楽しそうに話す。
+goal_en: Ask for recommendations, order a few pieces, say what you can't eat or want without wasabi, and pay.
+
+patterns: [o-onegaishimasu, ni-shimasu, ga-suki, masu-negative, kara-because]
+
+produce: [おすすめ, 魚, 苦手, 新しい, 食べる, 〜貫, 抜く]
+
+recognize:
+  - 今日は何にしましょう
+  - 今日はブリがおすすめです
+  - わさびは大丈夫ですか
+  - 苦手なものはありますか
+  - お醤油はつけないでそのまま召し上がってください
+  - おあいそですね
+
+opening: へい、いらっしゃい。何にしましょう。
+flow:
+  - greeting; ask what's good today (今日のおすすめは何ですか)
+  - order two pieces of something
+  - wasabi or no wasabi (わさび抜きで); what you can't eat
+  - the chef explains one fish; you react and order more
+  - finish; ask for the bill (お会計お願いします)
+
+twists:
+  - おすすめの魚の名前がわからない。何の魚か聞く。
+  - おまかせにするかと聞かれる。値段を聞いて決める。
+  - 生の魚が苦手な友だちのために、火を通したものを聞く。
+
+smalltalk:
+  - どこから来ましたか。お寿司はよく食べますか。
+  - 金沢は初めてですか。
+
+reviews_from: [restaurant-order, ramen]

@@ -1,0 +1,42 @@
+id: airport-arrival
+type: scene
+stage: 2
+title: 空港で入国
+title_en: Arriving at the airport - immigration and customs
+place: 成田空港の入国審査と税関
+partner:
+  role: 入国審査官と税関の職員
+  gender: female
+  persona: 三十代の職員。事務的で、決まった質問をはっきり聞く。
+goal_en: Answer why you came, how long you're staying and where, then get through customs.
+
+patterns: [ni-ikitai, tsumori, add-time-place, ja-nai-desu, time-ni]
+
+produce: [観光, 泊まる, 〜日間, 来る, 持つ, 一人, 大きい]
+
+recognize:
+  - パスポートを見せてください
+  - 入国の目的は何ですか
+  - 何日間滞在しますか
+  - どちらに泊まりますか
+  - 申告するものはありますか
+  - スーツケースを開けてもいいですか
+
+opening: 次の方、どうぞ。パスポートをお願いします。
+flow:
+  - hand over passport; purpose of visit (観光です)
+  - how long (十日間です) and where you're staying
+  - alone or with someone
+  - fingerprints and photo instructions
+  - "customs: anything to declare? what's in the big suitcase?"
+
+twists:
+  - 帰りの飛行機のチケットを見せるように言われる。
+  - 指をもう一度置くように言われる。
+  - 税関で、スーツケースの中の食べ物について聞かれる。
+
+smalltalk:
+  - 日本は初めてですか。
+  - どこを観光するつもりですか。
+
+reviews_from: [hotel-checkin]

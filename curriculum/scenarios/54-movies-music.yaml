@@ -1,0 +1,43 @@
+id: movies-music
+type: chat
+stage: 4
+title: 映画・音楽・アニメの話
+title_en: Comparing favorite movies, music and anime
+place: 大阪のカラオケボックスの待合室
+partner:
+  role: ゲストハウスで会った旅行者
+  gender: female
+  persona: 二十代の日本人旅行者。アニメと音楽に詳しくて、意見をはっきり言う。
+goal_en: Say what you like and why, compare two favorites, and give your opinion with 〜と思います.
+
+patterns: [yori-no-hou-ga, to-omoimasu, kara-because, ta-koto-ga-aru, noun-clause]
+
+produce: [映画, 音楽, 歌う, 見る, 面白い, 有名, 好き]
+
+recognize:
+  - どんな音楽をよく聞きますか
+  - アニメは見ますか。何が好きですか
+  - それ、私も見たことあります
+  - 原作とアニメ、どっちのほうが好きですか
+  - 最近見た映画で一番よかったのは何ですか
+  - 何を歌いますか
+
+opening: カラオケ、よく来ますか。何を歌うか決めました？
+flow:
+  - "karaoke: what you'll sing; what music you like"
+  - favorite anime or movie; why (〜から)
+  - compare two (AよりBのほうが好きです)
+  - your opinion of a famous work (〜と思います)
+  - a movie you saw recently and what it was about (noun clause)
+  - pick a song together
+
+twists:
+  - 彼女があなたの好きな映画を見たことがなくて、どんな話か説明する。
+  - 彼女と意見が違う。ていねいに自分の意見を言う。
+  - 日本語の歌を一曲歌ってと言われる。
+
+smalltalk:
+  - 子供の時に好きだったアニメは何ですか。
+  - 日本の映画で好きなものはありますか。
+
+reviews_from: [weekend-hobbies, experiences]

@@ -1,0 +1,43 @@
+id: bus
+type: scene
+stage: 2
+title: 路線バス
+title_en: Taking a city bus - which bus, where to get off, paying
+place: 京都の市バスの停留所とバスの中
+partner:
+  role: バスの運転手
+  gender: male
+  persona: 四十代の運転手。忙しいけど親切で、短くはっきり話す。
+goal_en: Check the bus goes to your stop, ask how much it is and when to pay, and ask to be told when to get off.
+
+patterns: [made, wa-doko-desu-ka, dono-kurai, te-moraemasu-ka, tara]
+
+produce: [バス, 降りる, 乗る, 両替, 番号, 次, 遠い]
+
+recognize:
+  - このバスは金閣寺に行きますよ
+  - 後ろから乗ってください
+  - 料金は降りる時にお願いします
+  - 両替は止まってからお願いします
+  - 次は金閣寺道です
+  - 降りる方はボタンを押してください
+
+opening: はい、どうぞ。
+flow:
+  - at the door, ask if this bus goes to your stop (〜に行きますか)
+  - how much, and when to pay
+  - how long it takes (どのくらいかかりますか)
+  - ask the driver to tell you when you arrive (着いたら教えてもらえますか)
+  - you only have a 1000-yen bill; change it at a stop
+  - get off; thanks
+
+twists:
+  - このバスは行かない。何番のバスに乗るか教えてもらう。
+  - バスが混んでいて、前のほうに進むように言われる。
+  - 一日乗車券を持っていて、使い方を聞く。
+
+smalltalk:
+  - 金閣寺は初めてですか。
+  - 今日は混んでいますね。
+
+reviews_from: [transfer, ticket]

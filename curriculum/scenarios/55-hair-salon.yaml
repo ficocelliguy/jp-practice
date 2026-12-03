@@ -1,0 +1,42 @@
+id: hair-salon
+type: scene
+stage: 4
+title: 美容院
+title_en: Getting a haircut - explaining what you want
+place: 東京の小さい美容院
+partner:
+  role: 美容師
+  gender: female
+  persona: 三十代の美容師。おしゃべりで、髪を切りながら色々聞く。
+goal_en: Explain how short you want it, answer her questions while she cuts, and say whether you like the result.
+
+patterns: [n-desu-ga, yori-no-hou-ga, te-kudasai, polite-refusal, to-omoimasu]
+
+produce: [切る, 短い, 長い, 〜センチ, 前, 洗う, 似合う]
+
+recognize:
+  - 今日はどうしますか
+  - どのくらい切りますか
+  - 前髪はどうしますか
+  - シャンプーもしますか
+  - 長さはこれくらいでいいですか
+  - 後ろはこんな感じです
+
+opening: いらっしゃいませ。今日はカットですね。どうしますか。
+flow:
+  - say what you want (短くしたいんですが…); how many centimeters
+  - the front and the sides; not too short (あまり短くしないでください)
+  - shampoo?
+  - she checks the length; a little shorter / this is fine
+  - she shows the back in the mirror; you react; pay
+
+twists:
+  - 写真を見せて説明する。「これより少し長いほうがいい」と言う。
+  - 切りすぎた。ていねいに伝える。
+  - 髪を染めるかとすすめられて、ていねいに断る。
+
+smalltalk:
+  - 日本に来て、何が一番びっくりしましたか。
+  - このあとは、どこに行くんですか。
+
+reviews_from: [clothing]

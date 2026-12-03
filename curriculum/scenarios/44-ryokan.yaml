@@ -1,0 +1,42 @@
+id: ryokan
+type: scene
+stage: 2
+title: 旅館
+title_en: Ryokan - dinner time, the bath, yukata and futon
+place: 箱根の温泉旅館の部屋
+partner:
+  role: 仲居さん
+  gender: female
+  persona: 五十代の仲居さん。おっとりしていて、お茶を入れながら説明する。
+goal_en: Choose your dinner and breakfast times, learn when the baths are open and how to wear the yukata, and ask for something.
+
+patterns: [time-ni, te-mo-ii-desu-ka, mae-ni, te-kara, te-kudasai]
+
+produce: [温泉, 晩ご飯, 入る, 着る, 布団, 〜時, 気持ちいい]
+
+recognize:
+  - お夕食は六時と七時半、どちらになさいますか
+  - 大浴場は夜十一時までです
+  - お風呂に入る前に、体を洗ってください
+  - 浴衣は左が上になります
+  - お食事の間にお布団を敷いておきます
+  - 何かございましたら、フロントまでお電話ください
+
+opening: 遠いところ、ようこそいらっしゃいました。お茶をどうぞ。
+flow:
+  - she serves tea; you thank her
+  - choose dinner time and breakfast time
+  - when the baths are open; bath rules (wash before you get in)
+  - how to wear the yukata
+  - futon laid out during dinner; ask for one more thing (extra pillow, a towel)
+
+twists:
+  - 夕食は部屋ではなく、食事処で食べると言われる。
+  - 男湯と女湯が夜に入れ替わる。
+  - タトゥーがある人は貸切風呂を使うように言われる。予約の時間を聞く。
+
+smalltalk:
+  - どちらからいらっしゃいましたか。
+  - 温泉は初めてですか。
+
+reviews_from: [hotel-checkin, hotel-requests]

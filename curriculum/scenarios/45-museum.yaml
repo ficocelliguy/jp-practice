@@ -1,0 +1,42 @@
+id: museum
+type: scene
+stage: 2
+title: 美術館の受付
+title_en: Museum entrance - tickets, rules and lockers
+place: 東京の美術館の受付
+partner:
+  role: 受付の人
+  gender: male
+  persona: 三十代の受付係。静かな声で、ルールをていねいに説明する。
+goal_en: Buy a ticket, ask about photos and lockers, and find out when it closes.
+
+patterns: [te-mo-ii-desu-ka, counters, time-ni, wa-doko-desu-ka, mae-ni]
+
+produce: [大人, 〜枚, 写真, 撮る, 閉まる, 静か, 荷物]
+
+recognize:
+  - 大人一枚、千六百円です
+  - 館内での撮影はご遠慮ください
+  - こちらの作品だけ撮影できます
+  - 大きいお荷物はロッカーにお願いします
+  - 閉館は五時半です
+  - 入館は閉館の三十分前までです
+
+opening: こんにちは。チケットはお持ちですか。
+flow:
+  - buy tickets (大人二枚)
+  - can you take photos? (写真を撮ってもいいですか)
+  - where are the lockers; coins back?
+  - what time it closes
+  - ask where the special exhibition is; thanks
+
+twists:
+  - 特別展は別のチケットが必要。どちらにするか決める。
+  - 学生割引があるか聞かれる。
+  - ロッカーが全部使われていて、受付で荷物を預かってもらう。
+
+smalltalk:
+  - 日本の美術は好きですか。
+  - 今日は他にどこに行きますか。
+
+reviews_from: [ticket, tourist-info]

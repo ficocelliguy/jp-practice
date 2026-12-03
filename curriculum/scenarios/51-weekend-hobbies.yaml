@@ -1,0 +1,43 @@
+id: weekend-hobbies
+type: chat
+stage: 2
+title: 週末と趣味
+title_en: What you do on weekends and lately
+place: 東京のボルダリングジムの休憩スペース
+partner:
+  role: ジムの常連
+  gender: male
+  persona: 三十代の会社員。スポーツが好きで、話しやすい。
+goal_en: Say what you usually do on weekends, something you started recently, and how often; ask about his.
+
+patterns: [ga-suki, te-linking, mae-ni, time-ni, kara-because]
+
+produce: [週末, 最近, 始める, 運動, 毎週, 楽しい, 大変]
+
+recognize:
+  - 週末はいつも何をしているんですか
+  - それ、いつから始めたんですか
+  - どのくらいの頻度でやってるんですか
+  - 僕は毎週土曜日に来てます
+  - 仕事の前に走ったりします
+  - 今度一緒にやりましょうよ
+
+opening: お疲れさまです。ここ、初めてですか。
+flow:
+  - he asks if it's your first time here
+  - what you usually do on weekends (週末はたいてい〜て、〜ます)
+  - something you started recently; why
+  - how often; before or after work
+  - he shares his routine; you ask follow-ups
+  - he invites you to come again
+
+twists:
+  - 彼も同じ趣味で、詳しい話になる。
+  - 「最近、何が一番楽しいですか」と聞かれて、理由も言う。
+  - 週末に何もしないと言ったら、おすすめの過ごし方を教えてくれる。
+
+smalltalk:
+  - 朝と夜、どちらが好きですか。どうしてですか。
+  - 子供の時、何をするのが好きでしたか。
+
+reviews_from: [self-intro, day-plans]

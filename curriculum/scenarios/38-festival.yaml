@@ -1,0 +1,43 @@
+id: festival
+type: scene
+stage: 1
+title: お祭りの屋台
+title_en: Festival food stalls
+place: 夏祭りの神社の参道、夜
+partner:
+  role: 屋台のおじさん
+  gender: male
+  persona: 五十代のたこ焼き屋のおじさん。冗談が好きで、声がガラガラ。
+goal_en: Ask the price, order takoyaki for two, choose toppings, and ask where to throw away trash.
+
+patterns: [ikura-desu-ka, counters, o-kudasai, wa-doko-desu-ka, kara-because]
+
+produce: [熱い, 一つ, いくら, 待つ, 捨てる, ゴミ, 並ぶ]
+
+recognize:
+  - 一舟六百円だよ
+  - マヨネーズかける？
+  - 熱いから気をつけてね
+  - ちょっと待ってね、今焼いてるから
+  - ゴミは向こうのゴミ箱ね
+  - はい、お待ちどうさま
+
+opening: らっしゃい！たこ焼き、焼きたてだよ！
+flow:
+  - ask how much; how many in one serving
+  - order (二つください)
+  - mayonnaise, aonori? the vendor jokes
+  - wait a little; it's hot (熱いから、気をつけて)
+  - ask where the trash can is; thanks
+
+twists:
+  - 長い列があって、最後尾はどこか聞く。
+  - お釣りが足りなくて、小銭があるか聞かれる。
+  - おじさんがおまけを一つくれる。
+  - 隣の屋台のかき氷をすすめられる。
+
+smalltalk:
+  - 浴衣、似合ってるね。どこで買ったの？
+  - 日本のお祭りは初めて？
+
+reviews_from: [konbini]

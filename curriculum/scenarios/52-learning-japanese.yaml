@@ -1,0 +1,43 @@
+id: learning-japanese
+type: chat
+stage: 2
+title: どうして日本語を勉強しているの
+title_en: Why and how you're learning Japanese
+place: 東京の語学交流カフェ
+partner:
+  role: 英語を勉強している大学生
+  gender: female
+  persona: 大学三年生。英語を勉強中で、勉強の方法の話が大好き。
+goal_en: Say why you're learning Japanese, how you study, what's hard, and swap tips with her.
+
+patterns: [kara-because, te-linking, kedo-but, ta-koto-ga-aru, tai-desu]
+
+produce: [勉強, 覚える, 難しい, 毎日, 話す, 練習, 上手]
+
+recognize:
+  - どうして日本語を勉強しているんですか
+  - どうやって勉強してるんですか
+  - どれくらい勉強しているんですか
+  - 何が一番難しいですか
+  - 私は英語の発音が苦手なんです
+  - 日本語、上手ですよ
+
+opening: はじめまして。日本語、勉強してるんですか。
+flow:
+  - she asks if you're studying Japanese
+  - why (旅行したいから / アニメが好きだから)
+  - how you study and how long; every day?
+  - what's hard (漢字, 敬語, 聞くこと) and what's easy
+  - she shares her English struggles; swap one tip each
+  - say what you want to be able to do in Japanese (〜たいです)
+
+twists:
+  - 彼女が英語で話したがる。日本語で続けたいと伝える。
+  - 好きな日本語の言葉を聞かれる。
+  - 彼女がアプリで勉強していて、どのアプリか聞かれる。
+
+smalltalk:
+  - 日本語で一番好きな言葉は何ですか。
+  - 日本に住みたいと思いますか。
+
+reviews_from: [self-intro, favorite-food]

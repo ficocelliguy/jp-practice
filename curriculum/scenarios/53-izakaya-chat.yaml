@@ -1,0 +1,43 @@
+id: izakaya-chat
+type: chat
+stage: 3
+title: 居酒屋で隣の人と
+title_en: Chatting with a salaryman at the next seat in an izakaya
+place: 名古屋の居酒屋のカウンター、金曜の夜
+partner:
+  role: 隣の席の会社員
+  gender: male
+  persona: 四十代の会社員。少し酔っていて、陽気で、仕事のぐちを言う。
+goal_en: Talk about work - what you do, how busy it is, what you did this week - and react to his stories.
+
+patterns: [past-mashita, kara-because, toki, noun-clause, ta-koto-ga-aru]
+
+produce: [会社, 忙しい, 休む, 疲れる, 帰る, 飲む, 大変]
+
+recognize:
+  - 一人ですか。かんぱーい
+  - お仕事は何をしてるんですか
+  - 日本の会社は残業が多いんですよ
+  - 今週は毎日終電で帰りました
+  - 休みはどのくらい取れるんですか
+  - それ、いいですねえ
+
+opening: お一人ですか？よかったら、かんぱい！
+flow:
+  - he toasts with you; you reply
+  - what each of you does for work
+  - how busy this week was (今週は忙しかったです)
+  - he complains about overtime; react (大変ですね)
+  - vacation days in your country vs. Japan
+  - he recommends a dish; say goodnight
+
+twists:
+  - 彼がお酒をおごってくれる。ていねいにお礼を言う。
+  - 仕事の時に一番大変だったことを聞かれる。
+  - 彼があなたの国に出張したことがある。
+
+smalltalk:
+  - 仕事が終わった後、何をしますか。
+  - 子供の時、何になりたかったですか。
+
+reviews_from: [izakaya, self-intro]

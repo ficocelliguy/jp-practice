@@ -1,0 +1,42 @@
+id: cooking-class
+type: scene
+stage: 4
+title: 料理教室
+title_en: Cooking class - following and asking about steps
+place: 京都の家庭料理教室の台所
+partner:
+  role: 料理の先生
+  gender: female
+  persona: 五十代の先生。明るくて、一つずつ手順を見せながら話す。
+goal_en: Follow the steps for making miso soup and tamagoyaki, ask what to do next, and check you're doing it right.
+
+patterns: [te-kara, mae-ni, tara, koto-ga-dekiru, te-mo-ii-desu-ka]
+
+produce: [切る, 入れる, 混ぜる, 焼く, 〜分, 熱い, 作る]
+
+recognize:
+  - まず、玉ねぎを薄く切ってください
+  - お湯が沸いたら、だしを入れます
+  - 味噌は火を止めてから入れてください
+  - 卵をよく混ぜてね
+  - 少しずつ巻いていきます
+  - 上手にできましたね
+
+opening: はい、では始めましょう！今日はお味噌汁と卵焼きです。
+flow:
+  - she explains the dishes; you ask what goes in
+  - cut and prepare (どのくらいの大きさに切りますか)
+  - what next? (次は何をしますか); after the water boils...
+  - "tamagoyaki: mix, pour, roll; is this right? (これでいいですか)"
+  - taste; say it's good; ask if you can make it at home
+
+twists:
+  - 味噌を入れるのが早すぎる。先生が理由を説明する。
+  - 卵焼きがうまく巻けない。もう一度見せてもらう。
+  - 家で作る時、だしがなかったらどうするか聞く。
+
+smalltalk:
+  - 家でよく料理をしますか。何を作りますか。
+  - あなたの国の料理で、簡単なものを教えてください。
+
+reviews_from: [favorite-food, kimono-rental]

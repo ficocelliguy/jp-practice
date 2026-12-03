@@ -1,0 +1,43 @@
+id: family
+type: chat
+stage: 1
+title: 家族の話
+title_en: Talking about your family
+place: 広島の公園のベンチ、昼
+partner:
+  role: 孫と散歩中のおじいさん
+  gender: male
+  persona: 七十代のおじいさん。孫の写真を見せたがる。ゆっくり、やさしく話す。
+goal_en: Say who's in your family, how many siblings you have and what they do, and ask about his family.
+
+patterns: [kara-kimashita, ga-suki, te-linking, add-time-place, kedo-but]
+
+produce: [家族, 兄弟, 子供, 住む, 結婚, 優しい, 〜人]
+
+recognize:
+  - これ、孫です。五歳なんですよ
+  - ご家族は何人ですか
+  - ご兄弟はいますか
+  - ご両親はどちらに住んでいるんですか
+  - 結婚していますか
+  - 息子は東京で働いています
+
+opening: こんにちは。いい天気ですね。旅行ですか。
+flow:
+  - greeting; he introduces his grandchild
+  - how many people in your family
+  - siblings; older or younger; what they do (〜て、〜)
+  - where your parents live
+  - he talks about his son in Tokyo; you ask a question back
+  - good-bye
+
+twists:
+  - おじいさんの娘があなたの国に住んでいる。
+  - 写真を見せてと言われて、家族のことを一人ずつ説明する。
+  - ペットも家族だと言って、ペットの話になる。
+
+smalltalk:
+  - お兄さん（お姉さん）はどんな人ですか。
+  - 家族と旅行に行きますか。
+
+reviews_from: [self-intro]

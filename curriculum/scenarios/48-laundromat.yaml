@@ -1,0 +1,42 @@
+id: laundromat
+type: scene
+stage: 3
+title: コインランドリー
+title_en: Laundromat - asking a local how the machines work
+place: 福岡の住宅街のコインランドリー、日曜の朝
+partner:
+  role: 近所のおばあさん
+  gender: female
+  persona: 七十代のおばあさん。親切で、ゆっくり話して、ついでに色々聞いてくる。
+goal_en: Ask how to use the washer and dryer, what to do when it won't start, and how long it takes.
+
+patterns: [te-moraemasu-ka, koto-ga-dekiru, te-kara, dono-kurai, past-mashita]
+
+produce: [洗う, 乾く, 入れる, 動く, 〜分, 簡単, 押す]
+
+recognize:
+  - 洗剤は自動で入るから、いらないよ
+  - お金を入れてから、ボタンを押してね
+  - 乾燥機は十分百円
+  - 百円玉しか使えないのよ
+  - そこの両替機で崩せるよ
+  - 終わったら、ブザーが鳴るから
+
+opening: あら、洗濯？使い方、わかる？
+flow:
+  - she offers help; ask how to use the machine (使い方を教えてもらえますか)
+  - detergent? which course?
+  - you put money in but it won't start (動かないんです)
+  - how long washing and drying take
+  - she chats while you wait; thanks
+
+twists:
+  - 千円札しかない。両替機の場所を教えてもらう。
+  - 乾燥機に前の人の服が残っている。
+  - 洗濯機のふたがちゃんと閉まっていなかった。
+
+smalltalk:
+  - どのくらい日本にいるの？
+  - 日本の食べ物はもう慣れた？
+
+reviews_from: [money-exchange]

@@ -3816,6 +3816,2353 @@
     "day-plans",
     "hotel-requests"
    ]
+  },
+  {
+   "id": "izakaya",
+   "order": 34,
+   "type": "scene",
+   "stage": 1,
+   "title": "居酒屋",
+   "title_en": "Ordering drinks and small plates at an izakaya",
+   "place": "新宿の路地裏の小さい居酒屋、夜",
+   "partner": {
+    "role": "店員",
+    "gender": "male",
+    "persona": "二十代のアルバイト。元気で声が大きくて、早口。"
+   },
+   "goal_en": "Order a first drink, a few small plates to share, one more round, and pay before last order.",
+   "patterns": [
+    "o-kudasai",
+    "counters",
+    "ni-shimasu",
+    "wa-arimasu-ka",
+    "te-linking"
+   ],
+   "produce": [
+    {
+     "id": "ビール|ビール",
+     "word": "ビール",
+     "reading": "ビール",
+     "gloss": "beer (long ー! not ビル)",
+     "hook": ""
+    },
+    {
+     "id": "枝豆|えだまめ",
+     "word": "枝豆",
+     "reading": "えだまめ",
+     "gloss": "edamame",
+     "hook": ""
+    },
+    {
+     "id": "焼き鳥|やきとり",
+     "word": "焼き鳥",
+     "reading": "やきとり",
+     "gloss": "grilled chicken skewers",
+     "hook": ""
+    },
+    {
+     "id": "〜杯|はい",
+     "word": "〜杯",
+     "reading": "はい",
+     "gloss": "counter: cups, bowls",
+     "hook": ""
+    },
+    {
+     "id": "頼む|たのむ",
+     "word": "頼む",
+     "reading": "たのむ",
+     "gloss": "ask for; order",
+     "hook": "\"Tandoori, no more (tanomu) spice, please\""
+    },
+    {
+     "id": "飲む|のむ",
+     "word": "飲む",
+     "reading": "のむ",
+     "gloss": "to drink; to swallow; to take (medicine)",
+     "hook": "no more (nomu), I've drunk enough"
+    },
+    {
+     "id": "冷たい|つめたい",
+     "word": "冷たい",
+     "reading": "つめたい",
+     "gloss": "cold (to the touch)",
+     "hook": "Sue met a (tsumeta) cold guy"
+    }
+   ],
+   "recognize": [
+    "お飲み物はお決まりですか",
+    "とりあえず生でよろしいですか",
+    "こちら、お通しです",
+    "タレと塩、どちらにしますか",
+    "ラストオーダーになりますが、よろしいですか",
+    "お会計、ご一緒でよろしいですか"
+   ],
+   "opening": "いらっしゃいませー！何名様ですか。",
+   "flow": [
+    "number of people, seated at the counter",
+    "first drink (とりあえず〜); the waiter brings お通し",
+    "order two or three plates; 焼き鳥 with タレ or 塩",
+    "one more drink (もう一杯)",
+    "last order called; pay and thanks (ごちそうさまでした)"
+   ],
+   "twists": [
+    "お通しを頼んでいないのに出てくる。何か聞くと「席料のようなものです」と言われる。",
+    "生ビールが切れていて、瓶ビールしかない。",
+    "焼き鳥の盛り合わせは「五本から」と言われる。",
+    "飲み放題にするかどうか聞かれる。"
+   ],
+   "smalltalk": [
+    "日本のお酒、飲んだことありますか。",
+    "どの料理が一番おいしかったですか。"
+   ],
+   "reviews_from": [
+    "restaurant-order"
+   ]
+  },
+  {
+   "id": "bakery",
+   "order": 35,
+   "type": "scene",
+   "stage": 1,
+   "title": "パン屋",
+   "title_en": "Bakery - trays, tongs and heating up a pastry",
+   "place": "神戸の駅前のパン屋、朝",
+   "partner": {
+    "role": "店員",
+    "gender": "female",
+    "persona": "三十代の店員。ていねいで、にこにこしている。"
+   },
+   "goal_en": "Ask what a bread is, pick a few, have one warmed up, and pay with an IC card.",
+   "patterns": [
+    "ko-so-a",
+    "wa-arimasu-ka",
+    "o-kudasai",
+    "te-mo-ii-desu-ka",
+    "kara-because"
+   ],
+   "produce": [
+    {
+     "id": "パン|パン",
+     "word": "パン",
+     "reading": "パン",
+     "gloss": "bread",
+     "hook": ""
+    },
+    {
+     "id": "甘い|あまい",
+     "word": "甘い",
+     "reading": "あまい",
+     "gloss": "sweet",
+     "hook": "sweet Amy (amai)"
+    },
+    {
+     "id": "温める|あたためる",
+     "word": "温める",
+     "reading": "あたためる",
+     "gloss": "heat up",
+     "hook": "heat it up at a tame (atatame) campfire"
+    },
+    {
+     "id": "選ぶ|えらぶ",
+     "word": "選ぶ",
+     "reading": "えらぶ",
+     "gloss": "choose",
+     "hook": "\"Era Books (erabu)\": choose one"
+    },
+    {
+     "id": "入る|はいる",
+     "word": "入る",
+     "reading": "はいる",
+     "gloss": "enter; go in",
+     "hook": "a hairy (hairu) guy walks in"
+    },
+    {
+     "id": "〜個|こ",
+     "word": "〜個",
+     "reading": "こ",
+     "gloss": "counter: small items",
+     "hook": ""
+    },
+    {
+     "id": "これ|これ",
+     "word": "これ",
+     "reading": "これ",
+     "gloss": "this",
+     "hook": ""
+    }
+   ],
+   "recognize": [
+    "トレイとトングをお使いください",
+    "中にカレーが入っています",
+    "温めますか",
+    "袋はお分けしますか",
+    "こちら、焼きたてです",
+    "タッチをお願いします"
+   ],
+   "opening": "いらっしゃいませ。焼きたてのメロンパン、ございます。",
+   "flow": [
+    "greeting; the learner asks what is inside a bread (これは何が入っていますか)",
+    "choose two or three; ask which is sweet and which isn't",
+    "pay; warm one up? separate bags?",
+    "pay by IC card (タッチ)",
+    "thanks"
+   ],
+   "twists": [
+    "欲しいパンは今焼いていて、あと十分かかる。",
+    "甘くないパンを聞くと、店員がおすすめを二つ言う。どちらか選ぶ。",
+    "ICカードが使えなくて、現金で払う。"
+   ],
+   "smalltalk": [
+    "日本のパン、どうですか。",
+    "朝ご飯ですか。"
+   ],
+   "reviews_from": [
+    "konbini",
+    "cafe"
+   ]
+  },
+  {
+   "id": "sushi",
+   "order": 36,
+   "type": "scene",
+   "stage": 1,
+   "title": "寿司屋のカウンター",
+   "title_en": "Sushi counter - ordering from the chef",
+   "place": "金沢の市場の近くの寿司屋のカウンター",
+   "partner": {
+    "role": "板前",
+    "gender": "male",
+    "persona": "六十代の板前。無口だけど、魚の話になると楽しそうに話す。"
+   },
+   "goal_en": "Ask for recommendations, order a few pieces, say what you can't eat or want without wasabi, and pay.",
+   "patterns": [
+    "o-onegaishimasu",
+    "ni-shimasu",
+    "ga-suki",
+    "masu-negative",
+    "kara-because"
+   ],
+   "produce": [
+    {
+     "id": "おすすめ|おすすめ",
+     "word": "おすすめ",
+     "reading": "おすすめ",
+     "gloss": "recommendation",
+     "hook": ""
+    },
+    {
+     "id": "魚|さかな",
+     "word": "魚",
+     "reading": "さかな",
+     "gloss": "fish",
+     "hook": ""
+    },
+    {
+     "id": "苦手|にがて",
+     "word": "苦手",
+     "reading": "にがて",
+     "gloss": "weak at; not fond of",
+     "hook": "my knee got a (nigate) bruise: I'm bad at football"
+    },
+    {
+     "id": "新しい|あたらしい",
+     "word": "新しい",
+     "reading": "あたらしい",
+     "gloss": "new",
+     "hook": "new stuff at a rash (atarashii) sale"
+    },
+    {
+     "id": "食べる|たべる",
+     "word": "食べる",
+     "reading": "たべる",
+     "gloss": "to eat",
+     "hook": "eat at the table (taberu)"
+    },
+    {
+     "id": "〜貫|かん",
+     "word": "〜貫",
+     "reading": "かん",
+     "gloss": "counter: pieces of sushi",
+     "hook": ""
+    },
+    {
+     "id": "抜く|ぬく",
+     "word": "抜く",
+     "reading": "ぬく",
+     "gloss": "leave out (わさび抜き = no wasabi); pull out",
+     "hook": "nook (nuku): pull the wasabi out into a nook"
+    }
+   ],
+   "recognize": [
+    "今日は何にしましょう",
+    "今日はブリがおすすめです",
+    "わさびは大丈夫ですか",
+    "苦手なものはありますか",
+    "お醤油はつけないでそのまま召し上がってください",
+    "おあいそですね"
+   ],
+   "opening": "へい、いらっしゃい。何にしましょう。",
+   "flow": [
+    "greeting; ask what's good today (今日のおすすめは何ですか)",
+    "order two pieces of something",
+    "wasabi or no wasabi (わさび抜きで); what you can't eat",
+    "the chef explains one fish; you react and order more",
+    "finish; ask for the bill (お会計お願いします)"
+   ],
+   "twists": [
+    "おすすめの魚の名前がわからない。何の魚か聞く。",
+    "おまかせにするかと聞かれる。値段を聞いて決める。",
+    "生の魚が苦手な友だちのために、火を通したものを聞く。"
+   ],
+   "smalltalk": [
+    "どこから来ましたか。お寿司はよく食べますか。",
+    "金沢は初めてですか。"
+   ],
+   "reviews_from": [
+    "restaurant-order",
+    "ramen"
+   ]
+  },
+  {
+   "id": "festival",
+   "order": 37,
+   "type": "scene",
+   "stage": 1,
+   "title": "お祭りの屋台",
+   "title_en": "Festival food stalls",
+   "place": "夏祭りの神社の参道、夜",
+   "partner": {
+    "role": "屋台のおじさん",
+    "gender": "male",
+    "persona": "五十代のたこ焼き屋のおじさん。冗談が好きで、声がガラガラ。"
+   },
+   "goal_en": "Ask the price, order takoyaki for two, choose toppings, and ask where to throw away trash.",
+   "patterns": [
+    "ikura-desu-ka",
+    "counters",
+    "o-kudasai",
+    "wa-doko-desu-ka",
+    "kara-because"
+   ],
+   "produce": [
+    {
+     "id": "熱い|あつい",
+     "word": "熱い",
+     "reading": "あつい",
+     "gloss": "hot (to the touch)",
+     "hook": "same sound as 暑い: hot coffee, hot bath"
+    },
+    {
+     "id": "一つ|ひとつ",
+     "word": "一つ",
+     "reading": "ひとつ",
+     "gloss": "one (thing)",
+     "hook": ""
+    },
+    {
+     "id": "いくら|いくら",
+     "word": "いくら",
+     "reading": "いくら",
+     "gloss": "how much (price)",
+     "hook": ""
+    },
+    {
+     "id": "待つ|まつ",
+     "word": "待つ",
+     "reading": "まつ",
+     "gloss": "to wait",
+     "hook": "wait on the mats (matsu)"
+    },
+    {
+     "id": "捨てる|すてる",
+     "word": "捨てる",
+     "reading": "すてる",
+     "gloss": "throw away",
+     "hook": "throw out the old stereo (suteru)"
+    },
+    {
+     "id": "ゴミ|ゴミ",
+     "word": "ゴミ",
+     "reading": "ゴミ",
+     "gloss": "trash, garbage",
+     "hook": ""
+    },
+    {
+     "id": "並ぶ|ならぶ",
+     "word": "並ぶ",
+     "reading": "ならぶ",
+     "gloss": "line up; queue",
+     "hook": "queue at Narnia's booth (narabu)"
+    }
+   ],
+   "recognize": [
+    "一舟六百円だよ",
+    "マヨネーズかける？",
+    "熱いから気をつけてね",
+    "ちょっと待ってね、今焼いてるから",
+    "ゴミは向こうのゴミ箱ね",
+    "はい、お待ちどうさま"
+   ],
+   "opening": "らっしゃい！たこ焼き、焼きたてだよ！",
+   "flow": [
+    "ask how much; how many in one serving",
+    "order (二つください)",
+    "mayonnaise, aonori? the vendor jokes",
+    "wait a little; it's hot (熱いから、気をつけて)",
+    "ask where the trash can is; thanks"
+   ],
+   "twists": [
+    "長い列があって、最後尾はどこか聞く。",
+    "お釣りが足りなくて、小銭があるか聞かれる。",
+    "おじさんがおまけを一つくれる。",
+    "隣の屋台のかき氷をすすめられる。"
+   ],
+   "smalltalk": [
+    "浴衣、似合ってるね。どこで買ったの？",
+    "日本のお祭りは初めて？"
+   ],
+   "reviews_from": [
+    "konbini"
+   ]
+  },
+  {
+   "id": "bus",
+   "order": 38,
+   "type": "scene",
+   "stage": 2,
+   "title": "路線バス",
+   "title_en": "Taking a city bus - which bus, where to get off, paying",
+   "place": "京都の市バスの停留所とバスの中",
+   "partner": {
+    "role": "バスの運転手",
+    "gender": "male",
+    "persona": "四十代の運転手。忙しいけど親切で、短くはっきり話す。"
+   },
+   "goal_en": "Check the bus goes to your stop, ask how much it is and when to pay, and ask to be told when to get off.",
+   "patterns": [
+    "made",
+    "wa-doko-desu-ka",
+    "dono-kurai",
+    "te-moraemasu-ka",
+    "tara"
+   ],
+   "produce": [
+    {
+     "id": "バス|バス",
+     "word": "バス",
+     "reading": "バス",
+     "gloss": "bus",
+     "hook": ""
+    },
+    {
+     "id": "降りる|おりる",
+     "word": "降りる",
+     "reading": "おりる",
+     "gloss": "get off",
+     "hook": "get off at Oreo (oriru) station"
+    },
+    {
+     "id": "乗る|のる",
+     "word": "乗る",
+     "reading": "のる",
+     "gloss": "get on (train, bus)",
+     "hook": "the train's full: \"no room!\" (noru)"
+    },
+    {
+     "id": "両替|りょうがえ",
+     "word": "両替",
+     "reading": "りょうがえ",
+     "gloss": "money exchange (〜する)",
+     "hook": ""
+    },
+    {
+     "id": "番号|ばんごう",
+     "word": "番号",
+     "reading": "ばんごう",
+     "gloss": "number",
+     "hook": ""
+    },
+    {
+     "id": "次|つぎ",
+     "word": "次",
+     "reading": "つぎ",
+     "gloss": "next",
+     "hook": ""
+    },
+    {
+     "id": "遠い|とおい",
+     "word": "遠い",
+     "reading": "とおい",
+     "gloss": "far",
+     "hook": "my toe (too) is far away"
+    }
+   ],
+   "recognize": [
+    "このバスは金閣寺に行きますよ",
+    "後ろから乗ってください",
+    "料金は降りる時にお願いします",
+    "両替は止まってからお願いします",
+    "次は金閣寺道です",
+    "降りる方はボタンを押してください"
+   ],
+   "opening": "はい、どうぞ。",
+   "flow": [
+    "at the door, ask if this bus goes to your stop (〜に行きますか)",
+    "how much, and when to pay",
+    "how long it takes (どのくらいかかりますか)",
+    "ask the driver to tell you when you arrive (着いたら教えてもらえますか)",
+    "you only have a 1000-yen bill; change it at a stop",
+    "get off; thanks"
+   ],
+   "twists": [
+    "このバスは行かない。何番のバスに乗るか教えてもらう。",
+    "バスが混んでいて、前のほうに進むように言われる。",
+    "一日乗車券を持っていて、使い方を聞く。"
+   ],
+   "smalltalk": [
+    "金閣寺は初めてですか。",
+    "今日は混んでいますね。"
+   ],
+   "reviews_from": [
+    "transfer",
+    "ticket"
+   ]
+  },
+  {
+   "id": "airport-arrival",
+   "order": 39,
+   "type": "scene",
+   "stage": 2,
+   "title": "空港で入国",
+   "title_en": "Arriving at the airport - immigration and customs",
+   "place": "成田空港の入国審査と税関",
+   "partner": {
+    "role": "入国審査官と税関の職員",
+    "gender": "female",
+    "persona": "三十代の職員。事務的で、決まった質問をはっきり聞く。"
+   },
+   "goal_en": "Answer why you came, how long you're staying and where, then get through customs.",
+   "patterns": [
+    "ni-ikitai",
+    "tsumori",
+    "add-time-place",
+    "ja-nai-desu",
+    "time-ni"
+   ],
+   "produce": [
+    {
+     "id": "観光|かんこう",
+     "word": "観光",
+     "reading": "かんこう",
+     "gloss": "sightseeing",
+     "hook": ""
+    },
+    {
+     "id": "泊まる|とまる",
+     "word": "泊まる",
+     "reading": "とまる",
+     "gloss": "stay overnight",
+     "hook": "same sound as 止まる: you stop for the night"
+    },
+    {
+     "id": "〜日間|にちかん",
+     "word": "〜日間",
+     "reading": "にちかん",
+     "gloss": "days (duration: 三日間)",
+     "hook": ""
+    },
+    {
+     "id": "来る|くる",
+     "word": "来る",
+     "reading": "くる",
+     "gloss": "to come (spatially or temporally); to approach; to arrive",
+     "hook": "the crew (kuru) comes over"
+    },
+    {
+     "id": "持つ|もつ",
+     "word": "持つ",
+     "reading": "もつ",
+     "gloss": "hold; carry; have; last (keep)",
+     "hook": "carry a moth (motsu) in a jar"
+    },
+    {
+     "id": "一人|ひとり",
+     "word": "一人",
+     "reading": "ひとり",
+     "gloss": "one person",
+     "hook": ""
+    },
+    {
+     "id": "大きい|おおきい",
+     "word": "大きい",
+     "reading": "おおきい",
+     "gloss": "big",
+     "hook": "\"oh, key (ookii)!\": a giant key"
+    }
+   ],
+   "recognize": [
+    "パスポートを見せてください",
+    "入国の目的は何ですか",
+    "何日間滞在しますか",
+    "どちらに泊まりますか",
+    "申告するものはありますか",
+    "スーツケースを開けてもいいですか"
+   ],
+   "opening": "次の方、どうぞ。パスポートをお願いします。",
+   "flow": [
+    "hand over passport; purpose of visit (観光です)",
+    "how long (十日間です) and where you're staying",
+    "alone or with someone",
+    "fingerprints and photo instructions",
+    "customs: anything to declare? what's in the big suitcase?"
+   ],
+   "twists": [
+    "帰りの飛行機のチケットを見せるように言われる。",
+    "指をもう一度置くように言われる。",
+    "税関で、スーツケースの中の食べ物について聞かれる。"
+   ],
+   "smalltalk": [
+    "日本は初めてですか。",
+    "どこを観光するつもりですか。"
+   ],
+   "reviews_from": [
+    "hotel-checkin"
+   ]
+  },
+  {
+   "id": "luggage-forwarding",
+   "order": 40,
+   "type": "scene",
+   "stage": 2,
+   "title": "荷物を送る",
+   "title_en": "Sending your suitcase ahead (takkyubin)",
+   "place": "東京のホテルの近くのコンビニ（宅急便の受付）",
+   "partner": {
+    "role": "店員",
+    "gender": "female",
+    "persona": "二十代の店員。てきぱきしていて、伝票の書き方を教えてくれる。"
+   },
+   "goal_en": "Send your suitcase to your next hotel in Kyoto, choose the arrival day, and find out the price.",
+   "patterns": [
+    "o-onegaishimasu",
+    "made",
+    "add-time-place",
+    "dono-kurai",
+    "te-kudasai"
+   ],
+   "produce": [
+    {
+     "id": "送る|おくる",
+     "word": "送る",
+     "reading": "おくる",
+     "gloss": "send",
+     "hook": "the oak crew (okuru) sends packages"
+    },
+    {
+     "id": "届く|とどく",
+     "word": "届く",
+     "reading": "とどく",
+     "gloss": "arrive; be delivered",
+     "hook": ""
+    },
+    {
+     "id": "荷物|にもつ",
+     "word": "荷物",
+     "reading": "にもつ",
+     "gloss": "luggage",
+     "hook": "luggage on my knee, a moth (nimotsu) on top"
+    },
+    {
+     "id": "重い|おもい",
+     "word": "重い",
+     "reading": "おもい",
+     "gloss": "heavy",
+     "hook": "\"oh my (omoi), it's heavy\""
+    },
+    {
+     "id": "明日|あした",
+     "word": "明日",
+     "reading": "あした",
+     "gloss": "tomorrow",
+     "hook": ""
+    },
+    {
+     "id": "住所|じゅうしょ",
+     "word": "住所",
+     "reading": "じゅうしょ",
+     "gloss": "address",
+     "hook": ""
+    },
+    {
+     "id": "書く|かく",
+     "word": "書く",
+     "reading": "かく",
+     "gloss": "to write; to compose; to pen",
+     "hook": "the cuckoo (kaku) writes a letter"
+    }
+   ],
+   "recognize": [
+    "こちらの伝票にご記入ください",
+    "お届け先のご住所をお願いします",
+    "お届けは明後日の午前中になります",
+    "サイズを測りますね",
+    "中に壊れ物は入っていますか",
+    "千八百円になります"
+   ],
+   "opening": "いらっしゃいませ。宅急便ですか。",
+   "flow": [
+    "you want to send a suitcase to a hotel in Kyoto",
+    "fill in the form; ask how to write the address",
+    "when will it arrive (いつ届きますか)",
+    "size and weight; price",
+    "anything fragile? pay; keep the receipt"
+   ],
+   "twists": [
+    "明日には届かない。明後日になると言われる。",
+    "ホテルの名前だけでなく、泊まる人の名前と日にちも書くように言われる。",
+    "スーツケースが大きすぎて、料金が高くなる。"
+   ],
+   "smalltalk": [
+    "次は京都ですか。いいですね。",
+    "東京はどうでしたか。"
+   ],
+   "reviews_from": [
+    "hotel-requests"
+   ]
+  },
+  {
+   "id": "rental-bike",
+   "order": 41,
+   "type": "scene",
+   "stage": 2,
+   "title": "レンタサイクル",
+   "title_en": "Renting a bicycle for the day",
+   "place": "奈良の駅の近くのレンタサイクル店",
+   "partner": {
+    "role": "店のおばさん",
+    "gender": "female",
+    "persona": "六十代のおばさん。世話好きで、おすすめのコースを話したがる。"
+   },
+   "goal_en": "Rent a bike for the day, ask when to return it and where to park, and get a recommended route.",
+   "patterns": [
+    "te-mo-ii-desu-ka",
+    "time-ni",
+    "ni-ikitai",
+    "mae-ni",
+    "te-kudasai"
+   ],
+   "produce": [
+    {
+     "id": "自転車|じてんしゃ",
+     "word": "自転車",
+     "reading": "じてんしゃ",
+     "gloss": "bicycle",
+     "hook": ""
+    },
+    {
+     "id": "借りる|かりる",
+     "word": "借りる",
+     "reading": "かりる",
+     "gloss": "borrow; rent",
+     "hook": "borrow the car, Ru (kariru)"
+    },
+    {
+     "id": "返す|かえす",
+     "word": "返す",
+     "reading": "かえす",
+     "gloss": "return; give back",
+     "hook": "return the case (kaesu)"
+    },
+    {
+     "id": "止める|とめる",
+     "word": "止める",
+     "reading": "とめる",
+     "gloss": "stop (something)",
+     "hook": "\"Tom, err (tome)... stop the car\""
+    },
+    {
+     "id": "鍵|かぎ",
+     "word": "鍵",
+     "reading": "かぎ",
+     "gloss": "key",
+     "hook": "a cog key (kagi)"
+    },
+    {
+     "id": "一日|ついたち",
+     "word": "一日",
+     "reading": "ついたち",
+     "gloss": "1st of the month",
+     "hook": ""
+    },
+    {
+     "id": "便利|べんり",
+     "word": "便利",
+     "reading": "べんり",
+     "gloss": "convenient",
+     "hook": "Ben, Ree (benri): handy friends"
+    }
+   ],
+   "recognize": [
+    "一日千円です",
+    "五時までに返してください",
+    "身分証明書をお願いします",
+    "駐輪場に止めてくださいね",
+    "公園の中は自転車に乗れません",
+    "鹿に気をつけてね"
+   ],
+   "opening": "こんにちは。自転車ですか。",
+   "flow": [
+    "you want to rent a bike for one day; price",
+    "ID; choose a bike (with a basket, smaller size)",
+    "what time to return it (何時までに返しますか)",
+    "where you can and can't park or ride",
+    "she recommends a route; thanks"
+   ],
+   "twists": [
+    "電動自転車もあって、値段が違う。どちらにするか決める。",
+    "五時に返せないかもしれない。遅れたらどうなるか聞く。",
+    "鍵のかけ方がわからなくて、教えてもらう。"
+   ],
+   "smalltalk": [
+    "今日はどこに行く予定ですか。",
+    "自転車はよく乗りますか。"
+   ],
+   "reviews_from": [
+    "tourist-info",
+    "directions"
+   ]
+  },
+  {
+   "id": "shrine",
+   "order": 42,
+   "type": "scene",
+   "stage": 2,
+   "title": "神社でお守りとおみくじ",
+   "title_en": "At a shrine - charms, fortunes and the stamp book",
+   "place": "京都の神社の授与所",
+   "partner": {
+    "role": "巫女さん",
+    "gender": "female",
+    "persona": "二十代の巫女さん。静かで、ていねいに、ゆっくり説明する。"
+   },
+   "goal_en": "Ask what a charm is for, buy one, draw a fortune and ask what it means, and get a goshuin stamp.",
+   "patterns": [
+    "wa-arimasu-ka",
+    "ko-so-a",
+    "te-mo-ii-desu-ka",
+    "ikura-desu-ka",
+    "toki"
+   ],
+   "produce": [
+    {
+     "id": "お守り|おまもり",
+     "word": "お守り",
+     "reading": "おまもり",
+     "gloss": "good-luck charm",
+     "hook": ""
+    },
+    {
+     "id": "引く|ひく",
+     "word": "引く",
+     "reading": "ひく",
+     "gloss": "pull",
+     "hook": "pull so hard you hiccup (hiku)"
+    },
+    {
+     "id": "結ぶ|むすぶ",
+     "word": "結ぶ",
+     "reading": "むすぶ",
+     "gloss": "tie (a knot)",
+     "hook": "moose boots (musubu) with laces tied tight"
+    },
+    {
+     "id": "健康|けんこう",
+     "word": "健康",
+     "reading": "けんこう",
+     "gloss": "health",
+     "hook": ""
+    },
+    {
+     "id": "安全|あんぜん",
+     "word": "安全",
+     "reading": "あんぜん",
+     "gloss": "safe",
+     "hook": ""
+    },
+    {
+     "id": "いい|いい",
+     "word": "いい",
+     "reading": "いい",
+     "gloss": "good (past: よかった)",
+     "hook": "\"eee (ii)! good!\""
+    },
+    {
+     "id": "選ぶ|えらぶ",
+     "word": "選ぶ",
+     "reading": "えらぶ",
+     "gloss": "choose",
+     "hook": "\"Era Books (erabu)\": choose one"
+    }
+   ],
+   "recognize": [
+    "こちらは交通安全のお守りです",
+    "おみくじは一回二百円です",
+    "箱を振って、番号の棒を出してください",
+    "大吉ですね、おめでとうございます",
+    "悪い結果の時は、あちらに結んでください",
+    "御朱印帳をお預かりします"
+   ],
+   "opening": "お参りお疲れさまでした。どうぞご覧ください。",
+   "flow": [
+    "ask which charm is for what (これは何のお守りですか)",
+    "buy one for yourself and one for family",
+    "draw an omikuji; ask what the result means",
+    "where to tie it",
+    "ask for a goshuin; wait; pay; thanks"
+   ],
+   "twists": [
+    "おみくじが凶。巫女さんが「結んでいけば大丈夫です」と言う。",
+    "英語のおみくじもあると言われる。どちらにするか選ぶ。",
+    "御朱印は今日は書き置きしかないと言われる。"
+   ],
+   "smalltalk": [
+    "お参りの仕方は知っていましたか。",
+    "どなたにお守りをあげるんですか。"
+   ],
+   "reviews_from": [
+    "souvenir"
+   ]
+  },
+  {
+   "id": "ryokan",
+   "order": 43,
+   "type": "scene",
+   "stage": 2,
+   "title": "旅館",
+   "title_en": "Ryokan - dinner time, the bath, yukata and futon",
+   "place": "箱根の温泉旅館の部屋",
+   "partner": {
+    "role": "仲居さん",
+    "gender": "female",
+    "persona": "五十代の仲居さん。おっとりしていて、お茶を入れながら説明する。"
+   },
+   "goal_en": "Choose your dinner and breakfast times, learn when the baths are open and how to wear the yukata, and ask for something.",
+   "patterns": [
+    "time-ni",
+    "te-mo-ii-desu-ka",
+    "mae-ni",
+    "te-kara",
+    "te-kudasai"
+   ],
+   "produce": [
+    {
+     "id": "温泉|おんせん",
+     "word": "温泉",
+     "reading": "おんせん",
+     "gloss": "hot spring",
+     "hook": ""
+    },
+    {
+     "id": "晩ご飯|ばんごはん",
+     "word": "晩ご飯",
+     "reading": "ばんごはん",
+     "gloss": "dinner",
+     "hook": ""
+    },
+    {
+     "id": "入る|はいる",
+     "word": "入る",
+     "reading": "はいる",
+     "gloss": "enter; go in",
+     "hook": "a hairy (hairu) guy walks in"
+    },
+    {
+     "id": "着る|きる",
+     "word": "着る",
+     "reading": "きる",
+     "gloss": "wear (top, dress)",
+     "hook": "the kangaroo wears a key (ki-ru) on a lanyard"
+    },
+    {
+     "id": "布団|ふとん",
+     "word": "布団",
+     "reading": "ふとん",
+     "gloss": "futon",
+     "hook": ""
+    },
+    {
+     "id": "〜時|じ",
+     "word": "〜時",
+     "reading": "じ",
+     "gloss": "o'clock",
+     "hook": ""
+    },
+    {
+     "id": "気持ちいい|きもちいい",
+     "word": "気持ちいい",
+     "reading": "きもちいい",
+     "gloss": "feels good",
+     "hook": "\"Kim, oh, cheeky (kimochi)\": that massage feels so good"
+    }
+   ],
+   "recognize": [
+    "お夕食は六時と七時半、どちらになさいますか",
+    "大浴場は夜十一時までです",
+    "お風呂に入る前に、体を洗ってください",
+    "浴衣は左が上になります",
+    "お食事の間にお布団を敷いておきます",
+    "何かございましたら、フロントまでお電話ください"
+   ],
+   "opening": "遠いところ、ようこそいらっしゃいました。お茶をどうぞ。",
+   "flow": [
+    "she serves tea; you thank her",
+    "choose dinner time and breakfast time",
+    "when the baths are open; bath rules (wash before you get in)",
+    "how to wear the yukata",
+    "futon laid out during dinner; ask for one more thing (extra pillow, a towel)"
+   ],
+   "twists": [
+    "夕食は部屋ではなく、食事処で食べると言われる。",
+    "男湯と女湯が夜に入れ替わる。",
+    "タトゥーがある人は貸切風呂を使うように言われる。予約の時間を聞く。"
+   ],
+   "smalltalk": [
+    "どちらからいらっしゃいましたか。",
+    "温泉は初めてですか。"
+   ],
+   "reviews_from": [
+    "hotel-checkin",
+    "hotel-requests"
+   ]
+  },
+  {
+   "id": "museum",
+   "order": 44,
+   "type": "scene",
+   "stage": 2,
+   "title": "美術館の受付",
+   "title_en": "Museum entrance - tickets, rules and lockers",
+   "place": "東京の美術館の受付",
+   "partner": {
+    "role": "受付の人",
+    "gender": "male",
+    "persona": "三十代の受付係。静かな声で、ルールをていねいに説明する。"
+   },
+   "goal_en": "Buy a ticket, ask about photos and lockers, and find out when it closes.",
+   "patterns": [
+    "te-mo-ii-desu-ka",
+    "counters",
+    "time-ni",
+    "wa-doko-desu-ka",
+    "mae-ni"
+   ],
+   "produce": [
+    {
+     "id": "大人|おとな",
+     "word": "大人",
+     "reading": "おとな",
+     "gloss": "adult",
+     "hook": ""
+    },
+    {
+     "id": "〜枚|まい",
+     "word": "〜枚",
+     "reading": "まい",
+     "gloss": "counter: flat things (tickets, shirts)",
+     "hook": ""
+    },
+    {
+     "id": "写真|しゃしん",
+     "word": "写真",
+     "reading": "しゃしん",
+     "gloss": "photo",
+     "hook": ""
+    },
+    {
+     "id": "撮る|とる",
+     "word": "撮る",
+     "reading": "とる",
+     "gloss": "take (a photo)",
+     "hook": "take a photo of the tower (toru)"
+    },
+    {
+     "id": "閉まる|しまる",
+     "word": "閉まる",
+     "reading": "しまる",
+     "gloss": "(door, shop) closes",
+     "hook": "she's marooned (shimaru): the shop closed on her"
+    },
+    {
+     "id": "静か|しずか",
+     "word": "静か",
+     "reading": "しずか",
+     "gloss": "quiet",
+     "hook": "she's a (shizuka) quiet one"
+    },
+    {
+     "id": "荷物|にもつ",
+     "word": "荷物",
+     "reading": "にもつ",
+     "gloss": "luggage",
+     "hook": "luggage on my knee, a moth (nimotsu) on top"
+    }
+   ],
+   "recognize": [
+    "大人一枚、千六百円です",
+    "館内での撮影はご遠慮ください",
+    "こちらの作品だけ撮影できます",
+    "大きいお荷物はロッカーにお願いします",
+    "閉館は五時半です",
+    "入館は閉館の三十分前までです"
+   ],
+   "opening": "こんにちは。チケットはお持ちですか。",
+   "flow": [
+    "buy tickets (大人二枚)",
+    "can you take photos? (写真を撮ってもいいですか)",
+    "where are the lockers; coins back?",
+    "what time it closes",
+    "ask where the special exhibition is; thanks"
+   ],
+   "twists": [
+    "特別展は別のチケットが必要。どちらにするか決める。",
+    "学生割引があるか聞かれる。",
+    "ロッカーが全部使われていて、受付で荷物を預かってもらう。"
+   ],
+   "smalltalk": [
+    "日本の美術は好きですか。",
+    "今日は他にどこに行きますか。"
+   ],
+   "reviews_from": [
+    "ticket",
+    "tourist-info"
+   ]
+  },
+  {
+   "id": "train-delay",
+   "order": 45,
+   "type": "scene",
+   "stage": 3,
+   "title": "電車が止まった",
+   "title_en": "The train stopped - asking station staff what to do",
+   "place": "大阪の駅の改札、夜九時",
+   "partner": {
+    "role": "駅員",
+    "gender": "male",
+    "persona": "三十代の駅員。たくさんの人に聞かれて忙しいけど、落ち着いて答える。"
+   },
+   "goal_en": "Find out why the train stopped and when it will run, ask another way to get to your hotel, and whether your ticket is still good.",
+   "patterns": [
+    "n-desu-ga",
+    "past-mashita",
+    "te-moraemasu-ka",
+    "dono-kurai",
+    "tara"
+   ],
+   "produce": [
+    {
+     "id": "遅れる|おくれる",
+     "word": "遅れる",
+     "reading": "おくれる",
+     "gloss": "be late",
+     "hook": "\"O, cure (okure) me of always being late\""
+    },
+    {
+     "id": "止まる|とまる",
+     "word": "止まる",
+     "reading": "とまる",
+     "gloss": "(something) stops",
+     "hook": "tomorrow (tomaru) we stop"
+    },
+    {
+     "id": "間に合う|まにあう",
+     "word": "間に合う",
+     "reading": "まにあう",
+     "gloss": "make it in time",
+     "hook": "\"many hours (maniau)\": you made it in time"
+    },
+    {
+     "id": "動く|うごく",
+     "word": "動く",
+     "reading": "うごく",
+     "gloss": "move; work (machine)",
+     "hook": "\"ooh, go (ugoku)!\" it moves"
+    },
+    {
+     "id": "別|べつ",
+     "word": "別",
+     "reading": "べつ",
+     "gloss": "separate, different",
+     "hook": "bet (betsu) on a different horse"
+    },
+    {
+     "id": "道|みち",
+     "word": "道",
+     "reading": "みち",
+     "gloss": "road; way",
+     "hook": "Mitchy (michi) walks down the road"
+    },
+    {
+     "id": "困る|こまる",
+     "word": "困る",
+     "reading": "こまる",
+     "gloss": "be in trouble; be stuck",
+     "hook": "in trouble with commas (komaru)"
+    }
+   ],
+   "recognize": [
+    "人身事故で運転を見合わせております",
+    "運転再開は十時ごろの見込みです",
+    "振替輸送をご利用いただけます",
+    "地下鉄でしたら、こちらの切符で乗れます",
+    "終電には間に合うと思います",
+    "申し訳ございません"
+   ],
+   "opening": "大変申し訳ございません。ただいま運転を見合わせております。",
+   "flow": [
+    "ask what happened and when the train will move",
+    "say where you're going (〜に行きたいんですが)",
+    "ask about another way (ほかの行き方はありますか)",
+    "can you use this ticket on the other line?",
+    "how long it takes that way; thanks"
+   ],
+   "twists": [
+    "終電がもう出てしまった。タクシー乗り場を聞く。",
+    "振替輸送の紙をもらう。どこで見せるか聞く。",
+    "動いたけど、駅に止まらない快速しかない。"
+   ],
+   "smalltalk": [
+    "大変でしたね。今日はどこに行ったんですか。",
+    "ホテルはどの辺ですか。"
+   ],
+   "reviews_from": [
+    "transfer",
+    "taxi"
+   ]
+  },
+  {
+   "id": "phone-trouble",
+   "order": 46,
+   "type": "scene",
+   "stage": 3,
+   "title": "スマホが使えない",
+   "title_en": "Phone trouble at an electronics store - charger and SIM",
+   "place": "秋葉原の家電量販店の携帯コーナー",
+   "partner": {
+    "role": "店員",
+    "gender": "male",
+    "persona": "二十代の店員。機械に詳しくて、説明が少し速い。"
+   },
+   "goal_en": "Explain your phone won't charge or connect, buy the right charger, and ask about a SIM or Wi-Fi.",
+   "patterns": [
+    "ga-itai",
+    "n-desu-ga",
+    "past-mashita",
+    "koto-ga-dekiru",
+    "wa-arimasu-ka"
+   ],
+   "produce": [
+    {
+     "id": "充電|じゅうでん",
+     "word": "充電",
+     "reading": "じゅうでん",
+     "gloss": "charging",
+     "hook": ""
+    },
+    {
+     "id": "使う|つかう",
+     "word": "使う",
+     "reading": "つかう",
+     "gloss": "to use (a tool, method, etc.); to make use of; to put to use",
+     "hook": "scouts (tsukau) use everything"
+    },
+    {
+     "id": "繋がる|つながる",
+     "word": "繋がる",
+     "reading": "つながる",
+     "gloss": "connect (Wi-Fi, phone)",
+     "hook": "the tuna gar (tsunaga) is hooked: connected on the line"
+    },
+    {
+     "id": "壊れる|こわれる",
+     "word": "壊れる",
+     "reading": "こわれる",
+     "gloss": "break (by itself)",
+     "hook": "cower (kowa) when it breaks"
+    },
+    {
+     "id": "買う|かう",
+     "word": "買う",
+     "reading": "かう",
+     "gloss": "to buy; to purchase",
+     "hook": "buy a cow (kau)"
+    },
+    {
+     "id": "古い|ふるい",
+     "word": "古い",
+     "reading": "ふるい",
+     "gloss": "old (things)",
+     "hook": "an old fur-ry (furui) coat"
+    },
+    {
+     "id": "新しい|あたらしい",
+     "word": "新しい",
+     "reading": "あたらしい",
+     "gloss": "new",
+     "hook": "new stuff at a rash (atarashii) sale"
+    }
+   ],
+   "recognize": [
+    "どんな症状ですか",
+    "機種は何ですか",
+    "こちらの充電器なら使えます",
+    "海外の方向けのSIMカードもございます",
+    "設定、こちらでしましょうか",
+    "保証書は箱の中に入っています"
+   ],
+   "opening": "いらっしゃいませ。何かお探しですか。",
+   "flow": [
+    "your phone won't charge since this morning (今朝から充電できないんです)",
+    "show the phone; which model",
+    "buy the right charger or cable; price",
+    "can't connect to the internet; ask about a SIM card or pocket Wi-Fi",
+    "ask him to set it up; thanks"
+   ],
+   "twists": [
+    "充電器ではなく、ケーブルが壊れていた。",
+    "SIMカードはパスポートがないと買えない。",
+    "店員が早口なので、もう一度ゆっくり説明してもらう。"
+   ],
+   "smalltalk": [
+    "秋葉原は初めてですか。何か買いましたか。",
+    "日本のスマホ、使ったことありますか。"
+   ],
+   "reviews_from": [
+    "clothing",
+    "money-exchange"
+   ]
+  },
+  {
+   "id": "laundromat",
+   "order": 47,
+   "type": "scene",
+   "stage": 3,
+   "title": "コインランドリー",
+   "title_en": "Laundromat - asking a local how the machines work",
+   "place": "福岡の住宅街のコインランドリー、日曜の朝",
+   "partner": {
+    "role": "近所のおばあさん",
+    "gender": "female",
+    "persona": "七十代のおばあさん。親切で、ゆっくり話して、ついでに色々聞いてくる。"
+   },
+   "goal_en": "Ask how to use the washer and dryer, what to do when it won't start, and how long it takes.",
+   "patterns": [
+    "te-moraemasu-ka",
+    "koto-ga-dekiru",
+    "te-kara",
+    "dono-kurai",
+    "past-mashita"
+   ],
+   "produce": [
+    {
+     "id": "洗う|あらう",
+     "word": "洗う",
+     "reading": "あらう",
+     "gloss": "wash",
+     "hook": "wash the arrow (arau)"
+    },
+    {
+     "id": "乾く|かわく",
+     "word": "乾く",
+     "reading": "かわく",
+     "gloss": "dry; get thirsty",
+     "hook": "a cow walk (kawaku) in the desert: everything dries up"
+    },
+    {
+     "id": "入れる|いれる",
+     "word": "入れる",
+     "reading": "いれる",
+     "gloss": "put in",
+     "hook": "put it in the earring (ireru) box"
+    },
+    {
+     "id": "動く|うごく",
+     "word": "動く",
+     "reading": "うごく",
+     "gloss": "move; work (machine)",
+     "hook": "\"ooh, go (ugoku)!\" it moves"
+    },
+    {
+     "id": "〜分|ふん",
+     "word": "〜分",
+     "reading": "ふん",
+     "gloss": "minutes (sound changes: いっぷん, さんぷん)",
+     "hook": ""
+    },
+    {
+     "id": "簡単|かんたん",
+     "word": "簡単",
+     "reading": "かんたん",
+     "gloss": "easy; simple",
+     "hook": "you can tan (kantan) easily"
+    },
+    {
+     "id": "押す|おす",
+     "word": "押す",
+     "reading": "おす",
+     "gloss": "push",
+     "hook": "push the \"Aw, Sue (osu)\" button"
+    }
+   ],
+   "recognize": [
+    "洗剤は自動で入るから、いらないよ",
+    "お金を入れてから、ボタンを押してね",
+    "乾燥機は十分百円",
+    "百円玉しか使えないのよ",
+    "そこの両替機で崩せるよ",
+    "終わったら、ブザーが鳴るから"
+   ],
+   "opening": "あら、洗濯？使い方、わかる？",
+   "flow": [
+    "she offers help; ask how to use the machine (使い方を教えてもらえますか)",
+    "detergent? which course?",
+    "you put money in but it won't start (動かないんです)",
+    "how long washing and drying take",
+    "she chats while you wait; thanks"
+   ],
+   "twists": [
+    "千円札しかない。両替機の場所を教えてもらう。",
+    "乾燥機に前の人の服が残っている。",
+    "洗濯機のふたがちゃんと閉まっていなかった。"
+   ],
+   "smalltalk": [
+    "どのくらい日本にいるの？",
+    "日本の食べ物はもう慣れた？"
+   ],
+   "reviews_from": [
+    "money-exchange"
+   ]
+  },
+  {
+   "id": "noisy-room",
+   "order": 48,
+   "type": "scene",
+   "stage": 3,
+   "title": "部屋の問題を伝える",
+   "title_en": "Complaining politely about your hotel room",
+   "place": "札幌のホテルのフロント、夜十一時",
+   "partner": {
+    "role": "フロント係",
+    "gender": "female",
+    "persona": "三十代のフロント係。とてもていねいで、すぐに謝る。"
+   },
+   "goal_en": "Explain politely that the next room is noisy and the shower is cold, and ask to change rooms.",
+   "patterns": [
+    "n-desu-ga",
+    "te-moraemasu-ka",
+    "kedo-but",
+    "past-mashita",
+    "itsu-kara"
+   ],
+   "produce": [
+    {
+     "id": "うるさい|うるさい",
+     "word": "うるさい",
+     "reading": "うるさい",
+     "gloss": "noisy; annoying",
+     "hook": "\"you're so sigh-y (urusai),\" too loud!"
+    },
+    {
+     "id": "隣|となり",
+     "word": "隣",
+     "reading": "となり",
+     "gloss": "next to",
+     "hook": "Tony (tonari) lives next door"
+    },
+    {
+     "id": "寝る|ねる",
+     "word": "寝る",
+     "reading": "ねる",
+     "gloss": "sleep; go to bed",
+     "hook": "Nero (neru) sleeps while Rome burns"
+    },
+    {
+     "id": "変える|かえる",
+     "word": "変える",
+     "reading": "かえる",
+     "gloss": "change (something)",
+     "hook": "same sound as 帰る; context tells"
+    },
+    {
+     "id": "部屋|へや",
+     "word": "部屋",
+     "reading": "へや",
+     "gloss": "room",
+     "hook": "\"hey, ya (heya)! go to your room\""
+    },
+    {
+     "id": "出る|でる",
+     "word": "出る",
+     "reading": "でる",
+     "gloss": "exit; leave",
+     "hook": "leave through the dairy (deru) door"
+    },
+    {
+     "id": "冷たい|つめたい",
+     "word": "冷たい",
+     "reading": "つめたい",
+     "gloss": "cold (to the touch)",
+     "hook": "Sue met a (tsumeta) cold guy"
+    }
+   ],
+   "recognize": [
+    "大変申し訳ございません",
+    "何号室でいらっしゃいますか",
+    "すぐに確認いたします",
+    "あいにく本日は満室でございまして",
+    "明日でしたら、お部屋をご用意できます",
+    "耳栓をお持ちしましょうか"
+   ],
+   "opening": "はい、フロントでございます。",
+   "flow": [
+    "give your room number; the room next door is noisy (隣の部屋がうるさいんですが…)",
+    "since when (一時間ぐらい前から); you can't sleep",
+    "also, no hot water in the shower",
+    "ask to change rooms (部屋を変えてもらえますか)",
+    "accept what they offer; thanks"
+   ],
+   "twists": [
+    "今日は満室で、部屋を変えられない。代わりに何ができるか聞く。",
+    "お湯は少し待つと出ると言われる。",
+    "隣の人に注意すると言われる。三十分後にもう一度電話する。"
+   ],
+   "smalltalk": [
+    "札幌は寒いでしょう。明日はどちらへ？",
+    "よく眠れなくて、大変でしたね。"
+   ],
+   "reviews_from": [
+    "hotel-requests",
+    "hotel-checkin"
+   ]
+  },
+  {
+   "id": "family",
+   "order": 49,
+   "type": "chat",
+   "stage": 1,
+   "title": "家族の話",
+   "title_en": "Talking about your family",
+   "place": "広島の公園のベンチ、昼",
+   "partner": {
+    "role": "孫と散歩中のおじいさん",
+    "gender": "male",
+    "persona": "七十代のおじいさん。孫の写真を見せたがる。ゆっくり、やさしく話す。"
+   },
+   "goal_en": "Say who's in your family, how many siblings you have and what they do, and ask about his family.",
+   "patterns": [
+    "kara-kimashita",
+    "ga-suki",
+    "te-linking",
+    "add-time-place",
+    "kedo-but"
+   ],
+   "produce": [
+    {
+     "id": "家族|かぞく",
+     "word": "家族",
+     "reading": "かぞく",
+     "gloss": "family",
+     "hook": "the family kazoo (kazoku) band"
+    },
+    {
+     "id": "兄弟|きょうだい",
+     "word": "兄弟",
+     "reading": "きょうだい",
+     "gloss": "siblings",
+     "hook": ""
+    },
+    {
+     "id": "子供|こども",
+     "word": "子供",
+     "reading": "こども",
+     "gloss": "child",
+     "hook": ""
+    },
+    {
+     "id": "住む|すむ",
+     "word": "住む",
+     "reading": "すむ",
+     "gloss": "live (somewhere)",
+     "hook": "live in a sumo (sumu) stable"
+    },
+    {
+     "id": "結婚|けっこん",
+     "word": "結婚",
+     "reading": "けっこん",
+     "gloss": "marriage (〜する)",
+     "hook": ""
+    },
+    {
+     "id": "優しい|やさしい",
+     "word": "優しい",
+     "reading": "やさしい",
+     "gloss": "kind; gentle",
+     "hook": "same sound as 易しい (easy)"
+    },
+    {
+     "id": "〜人|にん",
+     "word": "〜人",
+     "reading": "にん",
+     "gloss": "counter: people (三人, 四人家族; 一人 ひとり, 二人 ふたり)",
+     "hook": ""
+    }
+   ],
+   "recognize": [
+    "これ、孫です。五歳なんですよ",
+    "ご家族は何人ですか",
+    "ご兄弟はいますか",
+    "ご両親はどちらに住んでいるんですか",
+    "結婚していますか",
+    "息子は東京で働いています"
+   ],
+   "opening": "こんにちは。いい天気ですね。旅行ですか。",
+   "flow": [
+    "greeting; he introduces his grandchild",
+    "how many people in your family",
+    "siblings; older or younger; what they do (〜て、〜)",
+    "where your parents live",
+    "he talks about his son in Tokyo; you ask a question back",
+    "good-bye"
+   ],
+   "twists": [
+    "おじいさんの娘があなたの国に住んでいる。",
+    "写真を見せてと言われて、家族のことを一人ずつ説明する。",
+    "ペットも家族だと言って、ペットの話になる。"
+   ],
+   "smalltalk": [
+    "お兄さん（お姉さん）はどんな人ですか。",
+    "家族と旅行に行きますか。"
+   ],
+   "reviews_from": [
+    "self-intro"
+   ]
+  },
+  {
+   "id": "weekend-hobbies",
+   "order": 50,
+   "type": "chat",
+   "stage": 2,
+   "title": "週末と趣味",
+   "title_en": "What you do on weekends and lately",
+   "place": "東京のボルダリングジムの休憩スペース",
+   "partner": {
+    "role": "ジムの常連",
+    "gender": "male",
+    "persona": "三十代の会社員。スポーツが好きで、話しやすい。"
+   },
+   "goal_en": "Say what you usually do on weekends, something you started recently, and how often; ask about his.",
+   "patterns": [
+    "ga-suki",
+    "te-linking",
+    "mae-ni",
+    "time-ni",
+    "kara-because"
+   ],
+   "produce": [
+    {
+     "id": "週末|しゅうまつ",
+     "word": "週末",
+     "reading": "しゅうまつ",
+     "gloss": "weekend",
+     "hook": "shoe mats (shuumatsu) by the door all weekend"
+    },
+    {
+     "id": "最近|さいきん",
+     "word": "最近",
+     "reading": "さいきん",
+     "gloss": "recently",
+     "hook": ""
+    },
+    {
+     "id": "始める|はじめる",
+     "word": "始める",
+     "reading": "はじめる",
+     "gloss": "start (something)",
+     "hook": "\"Hey, Jim, (hajime) let's begin\""
+    },
+    {
+     "id": "運動|うんどう",
+     "word": "運動",
+     "reading": "うんどう",
+     "gloss": "exercise (〜する)",
+     "hook": ""
+    },
+    {
+     "id": "毎週|まいしゅう",
+     "word": "毎週",
+     "reading": "まいしゅう",
+     "gloss": "every week",
+     "hook": ""
+    },
+    {
+     "id": "楽しい|たのしい",
+     "word": "楽しい",
+     "reading": "たのしい",
+     "gloss": "fun",
+     "hook": "a tan on a sea (tanoshii) trip: fun"
+    },
+    {
+     "id": "大変|たいへん",
+     "word": "大変",
+     "reading": "たいへん",
+     "gloss": "tough; a lot of work",
+     "hook": "tie a hen (taihen)? That's tough"
+    }
+   ],
+   "recognize": [
+    "週末はいつも何をしているんですか",
+    "それ、いつから始めたんですか",
+    "どのくらいの頻度でやってるんですか",
+    "僕は毎週土曜日に来てます",
+    "仕事の前に走ったりします",
+    "今度一緒にやりましょうよ"
+   ],
+   "opening": "お疲れさまです。ここ、初めてですか。",
+   "flow": [
+    "he asks if it's your first time here",
+    "what you usually do on weekends (週末はたいてい〜て、〜ます)",
+    "something you started recently; why",
+    "how often; before or after work",
+    "he shares his routine; you ask follow-ups",
+    "he invites you to come again"
+   ],
+   "twists": [
+    "彼も同じ趣味で、詳しい話になる。",
+    "「最近、何が一番楽しいですか」と聞かれて、理由も言う。",
+    "週末に何もしないと言ったら、おすすめの過ごし方を教えてくれる。"
+   ],
+   "smalltalk": [
+    "朝と夜、どちらが好きですか。どうしてですか。",
+    "子供の時、何をするのが好きでしたか。"
+   ],
+   "reviews_from": [
+    "self-intro",
+    "day-plans"
+   ]
+  },
+  {
+   "id": "learning-japanese",
+   "order": 51,
+   "type": "chat",
+   "stage": 2,
+   "title": "どうして日本語を勉強しているの",
+   "title_en": "Why and how you're learning Japanese",
+   "place": "東京の語学交流カフェ",
+   "partner": {
+    "role": "英語を勉強している大学生",
+    "gender": "female",
+    "persona": "大学三年生。英語を勉強中で、勉強の方法の話が大好き。"
+   },
+   "goal_en": "Say why you're learning Japanese, how you study, what's hard, and swap tips with her.",
+   "patterns": [
+    "kara-because",
+    "te-linking",
+    "kedo-but",
+    "ta-koto-ga-aru",
+    "tai-desu"
+   ],
+   "produce": [
+    {
+     "id": "勉強|べんきょう",
+     "word": "勉強",
+     "reading": "べんきょう",
+     "gloss": "studying (〜する)",
+     "hook": ""
+    },
+    {
+     "id": "覚える|おぼえる",
+     "word": "覚える",
+     "reading": "おぼえる",
+     "gloss": "remember; memorize",
+     "hook": "remember the oboe (oboeru) tune"
+    },
+    {
+     "id": "難しい|むずかしい",
+     "word": "難しい",
+     "reading": "むずかしい",
+     "gloss": "difficult",
+     "hook": "moose cash (muzukashii) is hard to get"
+    },
+    {
+     "id": "毎日|まいにち",
+     "word": "毎日",
+     "reading": "まいにち",
+     "gloss": "every day",
+     "hook": ""
+    },
+    {
+     "id": "話す|はなす",
+     "word": "話す",
+     "reading": "はなす",
+     "gloss": "to talk; to speak; to converse",
+     "hook": "Hannah's so (hanasu) talkative"
+    },
+    {
+     "id": "練習|れんしゅう",
+     "word": "練習",
+     "reading": "れんしゅう",
+     "gloss": "practice (〜する)",
+     "hook": "rent shoes (renshuu) for practice"
+    },
+    {
+     "id": "上手|じょうず",
+     "word": "上手",
+     "reading": "じょうず",
+     "gloss": "good at",
+     "hook": "Joe's (jouzu) good at it"
+    }
+   ],
+   "recognize": [
+    "どうして日本語を勉強しているんですか",
+    "どうやって勉強してるんですか",
+    "どれくらい勉強しているんですか",
+    "何が一番難しいですか",
+    "私は英語の発音が苦手なんです",
+    "日本語、上手ですよ"
+   ],
+   "opening": "はじめまして。日本語、勉強してるんですか。",
+   "flow": [
+    "she asks if you're studying Japanese",
+    "why (旅行したいから / アニメが好きだから)",
+    "how you study and how long; every day?",
+    "what's hard (漢字, 敬語, 聞くこと) and what's easy",
+    "she shares her English struggles; swap one tip each",
+    "say what you want to be able to do in Japanese (〜たいです)"
+   ],
+   "twists": [
+    "彼女が英語で話したがる。日本語で続けたいと伝える。",
+    "好きな日本語の言葉を聞かれる。",
+    "彼女がアプリで勉強していて、どのアプリか聞かれる。"
+   ],
+   "smalltalk": [
+    "日本語で一番好きな言葉は何ですか。",
+    "日本に住みたいと思いますか。"
+   ],
+   "reviews_from": [
+    "self-intro",
+    "favorite-food"
+   ]
+  },
+  {
+   "id": "izakaya-chat",
+   "order": 52,
+   "type": "chat",
+   "stage": 3,
+   "title": "居酒屋で隣の人と",
+   "title_en": "Chatting with a salaryman at the next seat in an izakaya",
+   "place": "名古屋の居酒屋のカウンター、金曜の夜",
+   "partner": {
+    "role": "隣の席の会社員",
+    "gender": "male",
+    "persona": "四十代の会社員。少し酔っていて、陽気で、仕事のぐちを言う。"
+   },
+   "goal_en": "Talk about work - what you do, how busy it is, what you did this week - and react to his stories.",
+   "patterns": [
+    "past-mashita",
+    "kara-because",
+    "toki",
+    "noun-clause",
+    "ta-koto-ga-aru"
+   ],
+   "produce": [
+    {
+     "id": "会社|かいしゃ",
+     "word": "会社",
+     "reading": "かいしゃ",
+     "gloss": "company",
+     "hook": ""
+    },
+    {
+     "id": "忙しい|いそがしい",
+     "word": "忙しい",
+     "reading": "いそがしい",
+     "gloss": "busy",
+     "hook": "\"is, oh gosh (isogashi), so busy!\""
+    },
+    {
+     "id": "休む|やすむ",
+     "word": "休む",
+     "reading": "やすむ",
+     "gloss": "rest; take a day off",
+     "hook": "\"Yes, Mum (yasumu), I'll rest\""
+    },
+    {
+     "id": "疲れる|つかれる",
+     "word": "疲れる",
+     "reading": "つかれる",
+     "gloss": "get tired",
+     "hook": "Sue's car ran (tsukare) out; she's exhausted"
+    },
+    {
+     "id": "帰る|かえる",
+     "word": "帰る",
+     "reading": "かえる",
+     "gloss": "go home",
+     "hook": "hop in the car, Ru (kaeru), we're going home"
+    },
+    {
+     "id": "飲む|のむ",
+     "word": "飲む",
+     "reading": "のむ",
+     "gloss": "to drink; to swallow; to take (medicine)",
+     "hook": "no more (nomu), I've drunk enough"
+    },
+    {
+     "id": "大変|たいへん",
+     "word": "大変",
+     "reading": "たいへん",
+     "gloss": "tough; a lot of work",
+     "hook": "tie a hen (taihen)? That's tough"
+    }
+   ],
+   "recognize": [
+    "一人ですか。かんぱーい",
+    "お仕事は何をしてるんですか",
+    "日本の会社は残業が多いんですよ",
+    "今週は毎日終電で帰りました",
+    "休みはどのくらい取れるんですか",
+    "それ、いいですねえ"
+   ],
+   "opening": "お一人ですか？よかったら、かんぱい！",
+   "flow": [
+    "he toasts with you; you reply",
+    "what each of you does for work",
+    "how busy this week was (今週は忙しかったです)",
+    "he complains about overtime; react (大変ですね)",
+    "vacation days in your country vs. Japan",
+    "he recommends a dish; say goodnight"
+   ],
+   "twists": [
+    "彼がお酒をおごってくれる。ていねいにお礼を言う。",
+    "仕事の時に一番大変だったことを聞かれる。",
+    "彼があなたの国に出張したことがある。"
+   ],
+   "smalltalk": [
+    "仕事が終わった後、何をしますか。",
+    "子供の時、何になりたかったですか。"
+   ],
+   "reviews_from": [
+    "izakaya",
+    "self-intro"
+   ]
+  },
+  {
+   "id": "movies-music",
+   "order": 53,
+   "type": "chat",
+   "stage": 4,
+   "title": "映画・音楽・アニメの話",
+   "title_en": "Comparing favorite movies, music and anime",
+   "place": "大阪のカラオケボックスの待合室",
+   "partner": {
+    "role": "ゲストハウスで会った旅行者",
+    "gender": "female",
+    "persona": "二十代の日本人旅行者。アニメと音楽に詳しくて、意見をはっきり言う。"
+   },
+   "goal_en": "Say what you like and why, compare two favorites, and give your opinion with 〜と思います.",
+   "patterns": [
+    "yori-no-hou-ga",
+    "to-omoimasu",
+    "kara-because",
+    "ta-koto-ga-aru",
+    "noun-clause"
+   ],
+   "produce": [
+    {
+     "id": "映画|えいが",
+     "word": "映画",
+     "reading": "えいが",
+     "gloss": "movie",
+     "hook": ""
+    },
+    {
+     "id": "音楽|おんがく",
+     "word": "音楽",
+     "reading": "おんがく",
+     "gloss": "music",
+     "hook": ""
+    },
+    {
+     "id": "歌う|うたう",
+     "word": "歌う",
+     "reading": "うたう",
+     "gloss": "sing",
+     "hook": "\"ooh, tow (utau)\": singing a sea shanty"
+    },
+    {
+     "id": "見る|みる",
+     "word": "見る",
+     "reading": "みる",
+     "gloss": "to see; to look; to watch",
+     "hook": "look in the mirror (miru)"
+    },
+    {
+     "id": "面白い|おもしろい",
+     "word": "面白い",
+     "reading": "おもしろい",
+     "gloss": "interesting; funny",
+     "hook": "\"Oh, Moe, she rows (omoshiro) like a pro!\": funny"
+    },
+    {
+     "id": "有名|ゆうめい",
+     "word": "有名",
+     "reading": "ゆうめい",
+     "gloss": "famous",
+     "hook": "you may (yuumei) know her, she's famous"
+    },
+    {
+     "id": "好き|すき",
+     "word": "好き",
+     "reading": "すき",
+     "gloss": "like",
+     "hook": "I like to ski (suki)"
+    }
+   ],
+   "recognize": [
+    "どんな音楽をよく聞きますか",
+    "アニメは見ますか。何が好きですか",
+    "それ、私も見たことあります",
+    "原作とアニメ、どっちのほうが好きですか",
+    "最近見た映画で一番よかったのは何ですか",
+    "何を歌いますか"
+   ],
+   "opening": "カラオケ、よく来ますか。何を歌うか決めました？",
+   "flow": [
+    "karaoke: what you'll sing; what music you like",
+    "favorite anime or movie; why (〜から)",
+    "compare two (AよりBのほうが好きです)",
+    "your opinion of a famous work (〜と思います)",
+    "a movie you saw recently and what it was about (noun clause)",
+    "pick a song together"
+   ],
+   "twists": [
+    "彼女があなたの好きな映画を見たことがなくて、どんな話か説明する。",
+    "彼女と意見が違う。ていねいに自分の意見を言う。",
+    "日本語の歌を一曲歌ってと言われる。"
+   ],
+   "smalltalk": [
+    "子供の時に好きだったアニメは何ですか。",
+    "日本の映画で好きなものはありますか。"
+   ],
+   "reviews_from": [
+    "weekend-hobbies",
+    "experiences"
+   ]
+  },
+  {
+   "id": "hair-salon",
+   "order": 54,
+   "type": "scene",
+   "stage": 4,
+   "title": "美容院",
+   "title_en": "Getting a haircut - explaining what you want",
+   "place": "東京の小さい美容院",
+   "partner": {
+    "role": "美容師",
+    "gender": "female",
+    "persona": "三十代の美容師。おしゃべりで、髪を切りながら色々聞く。"
+   },
+   "goal_en": "Explain how short you want it, answer her questions while she cuts, and say whether you like the result.",
+   "patterns": [
+    "n-desu-ga",
+    "yori-no-hou-ga",
+    "te-kudasai",
+    "polite-refusal",
+    "to-omoimasu"
+   ],
+   "produce": [
+    {
+     "id": "切る|きる",
+     "word": "切る",
+     "reading": "きる",
+     "gloss": "cut",
+     "hook": "a killer (kiru) knife cuts anything"
+    },
+    {
+     "id": "短い|みじかい",
+     "word": "短い",
+     "reading": "みじかい",
+     "gloss": "short",
+     "hook": "\"me, Jackie (mijika)\": we're both short"
+    },
+    {
+     "id": "長い|ながい",
+     "word": "長い",
+     "reading": "ながい",
+     "gloss": "long",
+     "hook": "a nag guy (nagai) talks forever"
+    },
+    {
+     "id": "〜センチ|せんち",
+     "word": "〜センチ",
+     "reading": "せんち",
+     "gloss": "centimeters",
+     "hook": ""
+    },
+    {
+     "id": "前|まえ",
+     "word": "前",
+     "reading": "まえ",
+     "gloss": "front; before",
+     "hook": ""
+    },
+    {
+     "id": "洗う|あらう",
+     "word": "洗う",
+     "reading": "あらう",
+     "gloss": "wash",
+     "hook": "wash the arrow (arau)"
+    },
+    {
+     "id": "似合う|にあう",
+     "word": "似合う",
+     "reading": "にあう",
+     "gloss": "suit, look good on",
+     "hook": "those knee-out (niau) jeans really suit you"
+    }
+   ],
+   "recognize": [
+    "今日はどうしますか",
+    "どのくらい切りますか",
+    "前髪はどうしますか",
+    "シャンプーもしますか",
+    "長さはこれくらいでいいですか",
+    "後ろはこんな感じです"
+   ],
+   "opening": "いらっしゃいませ。今日はカットですね。どうしますか。",
+   "flow": [
+    "say what you want (短くしたいんですが…); how many centimeters",
+    "the front and the sides; not too short (あまり短くしないでください)",
+    "shampoo?",
+    "she checks the length; a little shorter / this is fine",
+    "she shows the back in the mirror; you react; pay"
+   ],
+   "twists": [
+    "写真を見せて説明する。「これより少し長いほうがいい」と言う。",
+    "切りすぎた。ていねいに伝える。",
+    "髪を染めるかとすすめられて、ていねいに断る。"
+   ],
+   "smalltalk": [
+    "日本に来て、何が一番びっくりしましたか。",
+    "このあとは、どこに行くんですか。"
+   ],
+   "reviews_from": [
+    "clothing"
+   ]
+  },
+  {
+   "id": "cooking-class",
+   "order": 55,
+   "type": "scene",
+   "stage": 4,
+   "title": "料理教室",
+   "title_en": "Cooking class - following and asking about steps",
+   "place": "京都の家庭料理教室の台所",
+   "partner": {
+    "role": "料理の先生",
+    "gender": "female",
+    "persona": "五十代の先生。明るくて、一つずつ手順を見せながら話す。"
+   },
+   "goal_en": "Follow the steps for making miso soup and tamagoyaki, ask what to do next, and check you're doing it right.",
+   "patterns": [
+    "te-kara",
+    "mae-ni",
+    "tara",
+    "koto-ga-dekiru",
+    "te-mo-ii-desu-ka"
+   ],
+   "produce": [
+    {
+     "id": "切る|きる",
+     "word": "切る",
+     "reading": "きる",
+     "gloss": "cut",
+     "hook": "a killer (kiru) knife cuts anything"
+    },
+    {
+     "id": "入れる|いれる",
+     "word": "入れる",
+     "reading": "いれる",
+     "gloss": "put in",
+     "hook": "put it in the earring (ireru) box"
+    },
+    {
+     "id": "混ぜる|まぜる",
+     "word": "混ぜる",
+     "reading": "まぜる",
+     "gloss": "mix, stir",
+     "hook": "mix the batter in a maze (maze) of bowls"
+    },
+    {
+     "id": "焼く|やく",
+     "word": "焼く",
+     "reading": "やく",
+     "gloss": "grill; bake",
+     "hook": "grill the yak (yaku)"
+    },
+    {
+     "id": "〜分|ふん",
+     "word": "〜分",
+     "reading": "ふん",
+     "gloss": "minutes (sound changes: いっぷん, さんぷん)",
+     "hook": ""
+    },
+    {
+     "id": "熱い|あつい",
+     "word": "熱い",
+     "reading": "あつい",
+     "gloss": "hot (to the touch)",
+     "hook": "same sound as 暑い: hot coffee, hot bath"
+    },
+    {
+     "id": "作る|つくる",
+     "word": "作る",
+     "reading": "つくる",
+     "gloss": "make",
+     "hook": "Sue's crew (tsukuru) makes dinner"
+    }
+   ],
+   "recognize": [
+    "まず、玉ねぎを薄く切ってください",
+    "お湯が沸いたら、だしを入れます",
+    "味噌は火を止めてから入れてください",
+    "卵をよく混ぜてね",
+    "少しずつ巻いていきます",
+    "上手にできましたね"
+   ],
+   "opening": "はい、では始めましょう！今日はお味噌汁と卵焼きです。",
+   "flow": [
+    "she explains the dishes; you ask what goes in",
+    "cut and prepare (どのくらいの大きさに切りますか)",
+    "what next? (次は何をしますか); after the water boils...",
+    "tamagoyaki: mix, pour, roll; is this right? (これでいいですか)",
+    "taste; say it's good; ask if you can make it at home"
+   ],
+   "twists": [
+    "味噌を入れるのが早すぎる。先生が理由を説明する。",
+    "卵焼きがうまく巻けない。もう一度見せてもらう。",
+    "家で作る時、だしがなかったらどうするか聞く。"
+   ],
+   "smalltalk": [
+    "家でよく料理をしますか。何を作りますか。",
+    "あなたの国の料理で、簡単なものを教えてください。"
+   ],
+   "reviews_from": [
+    "favorite-food",
+    "kimono-rental"
+   ]
+  },
+  {
+   "id": "homestay-dinner",
+   "order": 56,
+   "type": "scene",
+   "stage": 4,
+   "title": "ホームステイの夕食",
+   "title_en": "Dinner with a host family - manners, offering help, food you can't eat",
+   "place": "長野の家庭の食卓、夜",
+   "partner": {
+    "role": "ホストマザー",
+    "gender": "female",
+    "persona": "五十代のお母さん。たくさん食べさせたがる。気さくで、よく笑う。"
+   },
+   "goal_en": "Offer to help, say what you can't eat politely, praise the food, decline seconds, and thank her.",
+   "patterns": [
+    "te-mo-ii-desu-ka",
+    "polite-refusal",
+    "to-omoimasu",
+    "kara-because",
+    "n-desu-ga"
+   ],
+   "produce": [
+    {
+     "id": "手伝う|てつだう",
+     "word": "手伝う",
+     "reading": "てつだう",
+     "gloss": "help (with a task)",
+     "hook": "\"Get set, Dow (tetsudau), help me lift this\""
+    },
+    {
+     "id": "美味しい|おいしい",
+     "word": "美味しい",
+     "reading": "おいしい",
+     "gloss": "tasty",
+     "hook": "\"oh, she (oishii) cooks great\""
+    },
+    {
+     "id": "苦手|にがて",
+     "word": "苦手",
+     "reading": "にがて",
+     "gloss": "weak at; not fond of",
+     "hook": "my knee got a (nigate) bruise: I'm bad at football"
+    },
+    {
+     "id": "いただきます|いただきます",
+     "word": "いただきます",
+     "reading": "いただきます",
+     "gloss": "(before eating)",
+     "hook": ""
+    },
+    {
+     "id": "お腹|おなか",
+     "word": "お腹",
+     "reading": "おなか",
+     "gloss": "stomach",
+     "hook": "on a camel (onaka) ride, my stomach lurches"
+    },
+    {
+     "id": "いっぱい|いっぱい",
+     "word": "いっぱい",
+     "reading": "いっぱい",
+     "gloss": "full; a lot",
+     "hook": "\"I pie (ippai)\": I'm full of pie"
+    },
+    {
+     "id": "作る|つくる",
+     "word": "作る",
+     "reading": "つくる",
+     "gloss": "make",
+     "hook": "Sue's crew (tsukuru) makes dinner"
+    }
+   ],
+   "recognize": [
+    "座って座って、もうすぐできるから",
+    "嫌いなものはない？",
+    "遠慮しないで、たくさん食べてね",
+    "おかわりは？",
+    "お口に合うかしら",
+    "お風呂、先にどうぞ"
+   ],
+   "opening": "おかえりなさい！ご飯、もうすぐできるよ。",
+   "flow": [
+    "offer to help (何か手伝いましょうか)",
+    "before eating; say いただきます",
+    "she asks if there's anything you don't eat (〜はちょっと苦手なんですが…)",
+    "praise the food; ask what it is and how it's made",
+    "decline seconds politely (もうお腹いっぱいです)",
+    "offer to wash dishes; ごちそうさまでした"
+   ],
+   "twists": [
+    "苦手な食べ物が出てくる。ていねいに少しだけ食べる。",
+    "手伝いを断られる。もう一度ていねいに申し出る。",
+    "お父さんが日本酒をすすめる。飲めるか、断るか決める。"
+   ],
+   "smalltalk": [
+    "今日はどこに行ってきたの？",
+    "あなたのお母さんの料理で、何が一番好き？"
+   ],
+   "reviews_from": [
+    "favorite-food",
+    "decline-invitation"
+   ]
   }
  ]
 }

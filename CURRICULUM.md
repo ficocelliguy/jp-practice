@@ -80,6 +80,10 @@ counters つ / 人 / 枚 / 本 / 杯
 | 6 | お土産屋 | これ/それ/あれ, 免税, 包む, 全部で | ご自宅用ですか |
 | 7 | 服屋・試着 | 試着, サイズ, 大きい/小さい, 〜てもいいですか | いかがですか |
 | 8 | スーパー・デパ地下 | 〜はどこですか, 売り場, 〜階 | 〜売り場は地下一階です |
+| 35 | 居酒屋 | ビール, 枝豆, 焼き鳥, 〜杯, 頼む | お通しです, とりあえず生で, ラストオーダー |
+| 36 | パン屋 | 甘い, 温める, 選ぶ, 〜個 | トレイとトングをお使いください, 袋はお分けしますか |
+| 37 | 寿司屋のカウンター | おすすめ, 苦手, 〜貫, 抜く（わさび抜き） | 何にしましょう, お醤油はつけないで |
+| 38 | お祭りの屋台 | 一つ, 熱い, 待つ, 捨てる, ゴミ, 並ぶ | 一舟六百円, マヨネーズかける？ |
 
 ### Stage 2 — Getting around
 
@@ -95,6 +99,13 @@ Core patterns: 〜はどこですか · 〜まで · 〜に行きたいです ·
 | 14 | ホテル・頼みごと | タオル, パスワード, 壊れています, 荷物を預ける | かしこまりました |
 | 15 | 新幹線の指定席 | 指定席/自由席, 窓側/通路側, 〜時発 | お煙草は |
 | 16 | 観光案内所 | おすすめ, どのくらいかかりますか, 地図 | 歩いて〜分ぐらいです |
+| 39 | 路線バス | 降りる, 乗る, 両替, 番号, 遠い | 後ろから乗ってください, 料金は降りる時に |
+| 40 | 空港で入国 | 観光, 泊まる, 〜日間, 持つ | 入国の目的は, 申告するものはありますか |
+| 41 | 荷物を送る（宅急便） | 送る, 届く, 重い, 住所, 書く | 伝票にご記入ください, お届けは明後日 |
+| 42 | レンタサイクル | 借りる, 返す, 止める, 鍵 | 五時までに返してください, 駐輪場 |
+| 43 | 神社（お守り・おみくじ・御朱印） | お守り, 引く, 結ぶ, 健康, 安全 | 大吉, あちらに結んでください |
+| 44 | 旅館 | 温泉, 晩ご飯, 着る, 布団, 気持ちいい | お夕食は何時に, 体を洗ってから |
+| 45 | 美術館の受付 | 大人, 〜枚, 撮る, 閉まる, 静か | 撮影はご遠慮ください, 閉館は五時半 |
 
 ### Stage 3 — Problems and asking for help
 
@@ -108,6 +119,10 @@ Core patterns: past tense (〜ました) · 〜てもらえますか · 〜が�
 | 20 | 道に迷った・助けを頼む | 迷いました, 〜てもらえますか, 連れて行く |
 | 21 | 病院の受付 | 症状, いつから, 保険, アレルギー |
 | 22 | 両替・ATM | 両替, カードが使えない, 手数料 |
+| 46 | 電車が止まった | 遅れる, 止まる, 間に合う, 動く, 別 |
+| 47 | スマホが使えない（家電量販店） | 充電, 繋がる, 壊れる, 古い |
+| 48 | コインランドリー | 洗う, 乾く, 入れる, 動く, 押す |
+| 49 | 部屋の問題を伝える（うるさい・お湯が出ない） | うるさい, 隣, 変える, 出る |
 
 ### Small talk — woven through every stage, not saved for later
 
@@ -134,6 +149,11 @@ Core patterns grow with the stages: 〜から来ました · 〜が好きです 
 | 28 | 天気と季節の話 | any | 2–3 |
 | 29 | 〜たことがありますか：経験の話 | Stage 3–4 | 4–5 |
 | 30 | 自分の国・町を説明する | Stage 4 | 5–6 (〜と思います) |
+| 50 | 家族の話 | Stage 1 | 2–3 |
+| 51 | 週末と趣味・最近始めたこと | Stage 2 | 3–4 (〜前に, 〜から) |
+| 52 | どうして日本語を勉強しているか | Stage 2 | 3 (〜から, 〜けど) |
+| 53 | 居酒屋で隣の人と仕事の話 | Stage 3 | 4–5 (〜時, noun clauses) |
+| 54 | 映画・音楽・アニメを比べる | Stage 4 | 5–6 (〜より〜のほうが, 〜と思います) |
 
 The chat partner shares things about themselves too and asks follow-ups (どうして, どんな), so it feels like
 a conversation, not an interview.
@@ -149,6 +169,9 @@ Core patterns: 〜んですが (soft request) · 〜ことができます / pote
 | 32 | 体験の予約（着物レンタル・料理教室） |
 | 33 | お土産を比べて選ぶ |
 | 34 | 誘いを断る・理由を言う |
+| 55 | 美容院（長さを説明する） |
+| 56 | 料理教室（手順を聞く） |
+| 57 | ホームステイの夕食（手伝い・苦手な物・おかわりを断る） |
 
 ### Cross-cutting mini-drills (1–2 min warm-ups)
 
@@ -507,7 +530,7 @@ twists:
 reviews_from: []        # earlier scenes whose patterns get a cameo here
 ```
 
-All 34 scenes are written in `curriculum/scenarios/`. Words are referenced by surface form, and
+All 57 scenes are written in `curriculum/scenarios/`. Words are referenced by surface form, and
 `pipeline/check-scenes.mjs` fails on any produce word that isn't in the dictionary, any unknown pattern id,
 or a missing field. It warns when a scene has fewer than 2 verbs or 1 adjective, or no ladder pattern.
 
@@ -575,7 +598,7 @@ The learner can always override with 「次」 or by asking for a specific scene
 
 ## 9. Writing the content
 
-- The 34 YAML files are drafted. Skim them and cut anything you'd never say. Expect the first few
+- The 57 YAML files are drafted (35–57 added later, grouped by stage in the tables above). Skim them and cut anything you'd never say. Expect the first few
   scenes to need tuning after real sessions.
 - Each scene gets checked for: natural Japanese (no textbook-only phrasing), targets actually needed to
   finish the scene, twists that a beginner can handle at tier 3.

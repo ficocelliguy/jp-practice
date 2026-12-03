@@ -1,0 +1,42 @@
+id: train-delay
+type: scene
+stage: 3
+title: 電車が止まった
+title_en: The train stopped - asking station staff what to do
+place: 大阪の駅の改札、夜九時
+partner:
+  role: 駅員
+  gender: male
+  persona: 三十代の駅員。たくさんの人に聞かれて忙しいけど、落ち着いて答える。
+goal_en: Find out why the train stopped and when it will run, ask another way to get to your hotel, and whether your ticket is still good.
+
+patterns: [n-desu-ga, past-mashita, te-moraemasu-ka, dono-kurai, tara]
+
+produce: [遅れる, 止まる, 間に合う, 動く, 別, 道, 困る]
+
+recognize:
+  - 人身事故で運転を見合わせております
+  - 運転再開は十時ごろの見込みです
+  - 振替輸送をご利用いただけます
+  - 地下鉄でしたら、こちらの切符で乗れます
+  - 終電には間に合うと思います
+  - 申し訳ございません
+
+opening: 大変申し訳ございません。ただいま運転を見合わせております。
+flow:
+  - ask what happened and when the train will move
+  - say where you're going (〜に行きたいんですが)
+  - ask about another way (ほかの行き方はありますか)
+  - can you use this ticket on the other line?
+  - how long it takes that way; thanks
+
+twists:
+  - 終電がもう出てしまった。タクシー乗り場を聞く。
+  - 振替輸送の紙をもらう。どこで見せるか聞く。
+  - 動いたけど、駅に止まらない快速しかない。
+
+smalltalk:
+  - 大変でしたね。今日はどこに行ったんですか。
+  - ホテルはどの辺ですか。
+
+reviews_from: [transfer, taxi]

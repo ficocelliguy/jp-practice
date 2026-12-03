@@ -1,0 +1,42 @@
+id: noisy-room
+type: scene
+stage: 3
+title: 部屋の問題を伝える
+title_en: Complaining politely about your hotel room
+place: 札幌のホテルのフロント、夜十一時
+partner:
+  role: フロント係
+  gender: female
+  persona: 三十代のフロント係。とてもていねいで、すぐに謝る。
+goal_en: Explain politely that the next room is noisy and the shower is cold, and ask to change rooms.
+
+patterns: [n-desu-ga, te-moraemasu-ka, kedo-but, past-mashita, itsu-kara]
+
+produce: [うるさい, 隣, 寝る, 変える, 部屋, 出る, 冷たい]
+
+recognize:
+  - 大変申し訳ございません
+  - 何号室でいらっしゃいますか
+  - すぐに確認いたします
+  - あいにく本日は満室でございまして
+  - 明日でしたら、お部屋をご用意できます
+  - 耳栓をお持ちしましょうか
+
+opening: はい、フロントでございます。
+flow:
+  - give your room number; the room next door is noisy (隣の部屋がうるさいんですが…)
+  - since when (一時間ぐらい前から); you can't sleep
+  - also, no hot water in the shower
+  - ask to change rooms (部屋を変えてもらえますか)
+  - accept what they offer; thanks
+
+twists:
+  - 今日は満室で、部屋を変えられない。代わりに何ができるか聞く。
+  - お湯は少し待つと出ると言われる。
+  - 隣の人に注意すると言われる。三十分後にもう一度電話する。
+
+smalltalk:
+  - 札幌は寒いでしょう。明日はどちらへ？
+  - よく眠れなくて、大変でしたね。
+
+reviews_from: [hotel-requests, hotel-checkin]

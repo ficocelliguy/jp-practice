@@ -1,0 +1,43 @@
+id: homestay-dinner
+type: scene
+stage: 4
+title: ホームステイの夕食
+title_en: Dinner with a host family - manners, offering help, food you can't eat
+place: 長野の家庭の食卓、夜
+partner:
+  role: ホストマザー
+  gender: female
+  persona: 五十代のお母さん。たくさん食べさせたがる。気さくで、よく笑う。
+goal_en: Offer to help, say what you can't eat politely, praise the food, decline seconds, and thank her.
+
+patterns: [te-mo-ii-desu-ka, polite-refusal, to-omoimasu, kara-because, n-desu-ga]
+
+produce: [手伝う, 美味しい, 苦手, いただきます, お腹, いっぱい, 作る]
+
+recognize:
+  - 座って座って、もうすぐできるから
+  - 嫌いなものはない？
+  - 遠慮しないで、たくさん食べてね
+  - おかわりは？
+  - お口に合うかしら
+  - お風呂、先にどうぞ
+
+opening: おかえりなさい！ご飯、もうすぐできるよ。
+flow:
+  - offer to help (何か手伝いましょうか)
+  - before eating; say いただきます
+  - she asks if there's anything you don't eat (〜はちょっと苦手なんですが…)
+  - praise the food; ask what it is and how it's made
+  - decline seconds politely (もうお腹いっぱいです)
+  - offer to wash dishes; ごちそうさまでした
+
+twists:
+  - 苦手な食べ物が出てくる。ていねいに少しだけ食べる。
+  - 手伝いを断られる。もう一度ていねいに申し出る。
+  - お父さんが日本酒をすすめる。飲めるか、断るか決める。
+
+smalltalk:
+  - 今日はどこに行ってきたの？
+  - あなたのお母さんの料理で、何が一番好き？
+
+reviews_from: [favorite-food, decline-invitation]

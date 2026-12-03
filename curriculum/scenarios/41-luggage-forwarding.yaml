@@ -1,0 +1,42 @@
+id: luggage-forwarding
+type: scene
+stage: 2
+title: 荷物を送る
+title_en: Sending your suitcase ahead (takkyubin)
+place: 東京のホテルの近くのコンビニ（宅急便の受付）
+partner:
+  role: 店員
+  gender: female
+  persona: 二十代の店員。てきぱきしていて、伝票の書き方を教えてくれる。
+goal_en: Send your suitcase to your next hotel in Kyoto, choose the arrival day, and find out the price.
+
+patterns: [o-onegaishimasu, made, add-time-place, dono-kurai, te-kudasai]
+
+produce: [送る, 届く, 荷物, 重い, 明日, 住所, 書く]
+
+recognize:
+  - こちらの伝票にご記入ください
+  - お届け先のご住所をお願いします
+  - お届けは明後日の午前中になります
+  - サイズを測りますね
+  - 中に壊れ物は入っていますか
+  - 千八百円になります
+
+opening: いらっしゃいませ。宅急便ですか。
+flow:
+  - you want to send a suitcase to a hotel in Kyoto
+  - fill in the form; ask how to write the address
+  - when will it arrive (いつ届きますか)
+  - size and weight; price
+  - anything fragile? pay; keep the receipt
+
+twists:
+  - 明日には届かない。明後日になると言われる。
+  - ホテルの名前だけでなく、泊まる人の名前と日にちも書くように言われる。
+  - スーツケースが大きすぎて、料金が高くなる。
+
+smalltalk:
+  - 次は京都ですか。いいですね。
+  - 東京はどうでしたか。
+
+reviews_from: [hotel-requests]
