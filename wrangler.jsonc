@@ -1,0 +1,36 @@
+{
+  // One Worker serves the built PWA (dist/) and the /api/* routes.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "jp-practice",
+  "main": "worker/src/index.ts",
+  "compatibility_date": "2025-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false, // no per-version preview addresses; one way in
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Prompts live in /prompts as Markdown and are bundled as text.
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "ai": { "binding": "AI" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "jp-practice",
+      "database_id": "b66916ea-ef46-4f6b-aba2-605835d04bbf",
+      "migrations_dir": "worker/migrations"
+    }
+  ],
+  "vars": {
+    // Hard cap on characters sent to Google Text-to-Speech per calendar month (UTC).
+    "TTS_MONTHLY_CHAR_LIMIT": "1500000"
+  }, // Workers AI: Whisper for English re-transcription
+  "observability": { "enabled": true }
+  // Secrets (never in this file): ANTHROPIC_API_KEY, APP_PASSCODE
+  //   wrangler secret put ANTHROPIC_API_KEY
+  //   wrangler secret put APP_PASSCODE
+  // Local dev reads them from .dev.vars (gitignored); see .dev.vars.example.
+}

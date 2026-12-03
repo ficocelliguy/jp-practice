@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#14161a" />
+    <title>JP Practice</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <main>
+      <section id="status" data-state="idle" aria-live="polite">
+        <div class="orb" aria-hidden="true"></div>
+        <div id="status-label">スタートを押してください</div>
+        <div id="live" lang="ja"></div>
+      </section>
+
+      <button id="start" type="button">Start lesson</button>
+      <div id="latency" class="muted">stop talking → voice: –</div>
+
+      <section id="transcript" aria-label="Conversation"></section>
+
+      <details id="settings">
+        <summary>Settings</summary>
+        <form id="settings-form" autocomplete="off" onsubmit="return false">
+          <label>Passcode <input name="passcode" type="password" /></label>
+          <label
+            >Model
+            <select name="model">
+              <option value="haiku">Claude Haiku 5.5 (fast, cheap)</option>
+              <option value="sonnet">Claude Sonnet 5.5 (comparison)</option>
+            </select>
+          </label>
+          <label
+            >Patience after you stop: <span id="patience-value"></span>
+            <input name="patienceMs" type="range" min="400" max="3000" step="100" />
+          </label>
+          <label
+            >Speech rate: <span id="rate-value"></span> <span class="muted">(below 0.9, pauses are added between phrases instead of stretching words)</span>
+            <input name="rate" type="range" min="0.6" max="1.3" step="0.05" />
+          </label>
+          <label
+            >Voices
+            <select name="ttsEngine">
+              <option value="cloud">Google (natural)</option>
+              <option value="phone">Phone (free, offline)</option>
+            </select>
+          </label>
+          <div class="engine-cloud">
+            <p id="cloud-status" class="muted"></p>
+            <label>Clerk voice <select name="cloudPartner"></select></label>
+            <label>Teacher voice <select name="cloudTeacher"></select></label>
+            <label>Teacher English voice <select name="cloudEnglish"></select></label>
+          </div>
+          <div class="engine-phone">
+            <label>Partner voice <select name="partnerVoice"></select></label>
+            <label>Teacher voice <select name="teacherVoice"></select></label>
+            <label>English voice <select name="englishVoice"></select></label>
+          </div>
+          <label class="row"><input name="audioOnly" type="checkbox" /> Audio-only (hide transcript)</label>
+          <label class="row"
+            ><input name="dualAsr" type="checkbox" /> Also transcribe in English when I say 英語 / English (records the turn's audio)</label
+          >
+          <button id="test-voices" type="button">Test voices</button>
+        </form>
+      </details>
+
+      <details>
+        <summary>Phase 0 measurements</summary>
+        <p class="muted">
+          ms per turn. wait = your last word → request sent (patience window). 1st byte / audio are from the request.
+          tokens = input / cache read / output.
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>#</th><th>model</th><th>wait</th><th>1st byte</th><th>1st audio</th><th>end→audio</th><th>server 1st tok</th><th>tokens</th></tr>
+            </thead>
+            <tbody id="log-body"></tbody>
+          </table>
+        </div>
+        <button id="copy-log" type="button">Copy log</button>
+        <button id="clear-log" type="button">Clear log</button>
+        <pre id="voices" class="muted"></pre>
+      </details>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

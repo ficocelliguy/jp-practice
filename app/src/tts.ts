@@ -1,0 +1,267 @@
+// Text-to-speech: Google Cloud voices (via the Worker) or the phone's own voice, one voice per speaker
+// tag, lines played strictly in order, with an idle callback.
+
+export type Tag = "P" | "T" | "TE" | "R";
+export type Lang = "ja" | "en";
+export type Engine = "cloud" | "phone";
+
+const JA_CHAR = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー々〆]/u;
+const LATIN_CHAR = /[A-Za-z]/;
+const SPEAKABLE = /[\p{L}\p{N}]/u;
+
+/**
+ * Split text into runs of Japanese and English so each run gets a voice that can read it.
+ * Punctuation, digits and spaces stay with the run they're in. In a Japanese line, short
+ * English bits (1–2 words like "OK" or "Wi-Fi") stay with the Japanese voice.
+ */
+export function splitByLanguage(text: string, base: Lang): { lang: Lang; text: string }[] {
+  const runs: { lang: Lang; text: string }[] = [];
+  let cur: { lang: Lang; text: string } | null = null;
+  for (const ch of text) {
+    const lang: Lang | null = JA_CHAR.test(ch) ? "ja" : LATIN_CHAR.test(ch) ? "en" : null;
+    if (!cur) cur = { lang: lang ?? base, text: ch };
+    else if (lang && lang !== cur.lang) {
+      runs.push(cur);
+      cur = { lang, text: ch };
+    } else cur.text += ch;
+  }
+  if (cur) runs.push(cur);
+
+  const merged: { lang: Lang; text: string }[] = [];
+  for (const r of runs) {
+    const shortEnglishInJa = base === "ja" && r.lang === "en" && r.text.trim().split(/\s+/).length <= 2;
+    const lang = shortEnglishInJa ? "ja" : r.lang;
+    const last = merged[merged.length - 1];
+    if (last && last.lang === lang) last.text += r.text;
+    else merged.push({ lang, text: r.text });
+  }
+  return merged.map((r) => ({ lang: r.lang, text: r.text.trim() })).filter((r) => SPEAKABLE.test(r.text));
+}
+
+/** Below this (0.9), voices are slowed with pauses rather than by stretching the audio. */
+const MIN_CLEAR_RATE = 0.9;
+
+/** Split at commas (、，,) into phrases, merging tiny fragments so pauses fall at natural breaks. */
+export function splitPhrases(text: string): string[] {
+  const letters = (s: string) => (s.match(/[\p{L}\p{N}]/gu) ?? []).length;
+  const out: string[] = [];
+  for (const p of text.split(/(?<=[、，,;；])/)) {
+    if (out.length && (letters(out[out.length - 1]) < 4 || !SPEAKABLE.test(p))) out[out.length - 1] += p;
+    else out.push(p);
+  }
+  const phrases = out.map((p) => p.trim()).filter((p) => SPEAKABLE.test(p));
+  return phrases.length ? phrases : [text];
+}
+
+export interface VoiceChoice {
+  partner: string; // phone: voiceURI ("" = default); cloud: Google voice name
+  teacher: string;
+  english: string;
+}
+
+export function loadVoices(): Promise<SpeechSynthesisVoice[]> {
+  return new Promise((resolve) => {
+    const have = speechSynthesis.getVoices();
+    if (have.length) return resolve(have);
+    const done = () => resolve(speechSynthesis.getVoices());
+    speechSynthesis.addEventListener("voiceschanged", done, { once: true });
+    setTimeout(done, 1500);
+  });
+}
+
+export interface CloudVoice {
+  name: string;
+  gender: string;
+}
+
+/** Fetch the Google voices the Worker can use. Null when cloud TTS isn't configured. */
+export async function loadCloudVoices(passcode: string): Promise<{ ja: CloudVoice[]; en: CloudVoice[] } | null> {
+  try {
+    const res = await fetch("/api/tts/voices", { headers: { "x-passcode": passcode } });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+/** Default picks: a female clerk, a male teacher, and an English voice matching the teacher. */
+export function defaultCloudChoice(v: { ja: CloudVoice[]; en: CloudVoice[] }): VoiceChoice {
+  const best = (list: CloudVoice[], gender: string, not?: string) =>
+    list.find((x) => x.gender === gender && x.name !== not)?.name ?? list.find((x) => x.name !== not)?.name ?? "";
+  const partner = best(v.ja, "FEMALE");
+  const teacher = best(v.ja, "MALE", partner);
+  return { partner, teacher, english: best(v.en, "MALE") };
+}
+
+const SILENT_WAV =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+
+export class Speaker {
+  private pending = 0;
+  private gen = 0; // bumped on cancel so steps from cancelled lines do nothing
+  private chain: Promise<void> = Promise.resolve();
+  private voices: SpeechSynthesisVoice[] = [];
+  private audio: HTMLAudioElement | null = null;
+  private clips = new Map<string, Promise<Blob | null>>(); // replays don't re-bill characters
+  onFirstAudio: (() => void) | null = null;
+  onIdle: (() => void) | null = null;
+  onCloudError: ((message: string) => void) | null = null;
+  rate = 1;
+  engine: Engine = "cloud";
+  cloudChoice: VoiceChoice = { partner: "", teacher: "", english: "" };
+  passcode = "";
+  cloudChars = 0; // characters sent to Google this page load
+
+  constructor(public choice: VoiceChoice) {}
+
+  setVoices(v: SpeechSynthesisVoice[]): void {
+    this.voices = v;
+  }
+
+  /** Call inside a user gesture so later audio is allowed to play. */
+  unlock(): void {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    speechSynthesis.speak(u);
+    const a = new Audio(SILENT_WAV);
+    a.play().catch(() => {});
+  }
+
+  get speaking(): boolean {
+    return this.pending > 0;
+  }
+
+  get usingCloud(): boolean {
+    return this.engine === "cloud" && Boolean(this.cloudChoice.partner && this.cloudChoice.teacher);
+  }
+
+  /**
+   * Speak one line. Mixed-language lines are split so each part is read by a voice for its language.
+   * Slow speech keeps words at a clear speed (stretching below ~0.9× sounds choppy) and gets its
+   * slowness from pauses between phrases instead.
+   */
+  speak(tag: Tag, text: string): void {
+    const wanted = tag === "R" ? this.rate * 0.85 : this.rate;
+    const rate = Math.max(MIN_CLEAR_RATE, wanted);
+    const gapMs = Math.round(Math.max(0, MIN_CLEAR_RATE - wanted) * 1600); // 0.6 → 480 ms between phrases
+    for (const run of splitByLanguage(text, tag === "TE" ? "en" : "ja")) {
+      for (const phrase of gapMs ? splitPhrases(run.text) : [run.text]) {
+        this.enqueue(tag, run.lang, phrase, rate);
+        if (gapMs) this.enqueuePause(gapMs);
+      }
+    }
+  }
+
+  private enqueuePause(ms: number): void {
+    const gen = this.gen;
+    this.pending++;
+    this.chain = this.chain
+      .then(() => (gen === this.gen ? new Promise<void>((r) => setTimeout(r, ms)) : undefined))
+      .then(() => {
+        if (gen !== this.gen) return;
+        this.pending = Math.max(0, this.pending - 1);
+        if (this.pending === 0) this.onIdle?.();
+      });
+  }
+
+  private enqueue(tag: Tag, lang: Lang, text: string, rate: number): void {
+    const gen = this.gen;
+    // Start fetching cloud audio now, so later sentences are ready by the time earlier ones finish.
+    const cloudVoice = lang === "en" ? this.cloudChoice.english : tag === "P" ? this.cloudChoice.partner : this.cloudChoice.teacher;
+    const clip = this.usingCloud && cloudVoice ? this.fetchClip(text, cloudVoice, rate) : null;
+    this.pending++;
+    this.chain = this.chain
+      .then(async () => {
+        if (gen !== this.gen) return;
+        const blob = clip ? await clip : null;
+        if (gen !== this.gen) return;
+        if (blob) await this.playBlob(blob, gen);
+        else await this.playPhone(tag, lang, text, rate, gen);
+      })
+      .catch(() => {})
+      .then(() => {
+        if (gen !== this.gen) return;
+        this.pending = Math.max(0, this.pending - 1);
+        if (this.pending === 0) this.onIdle?.();
+      });
+  }
+
+  private fetchClip(text: string, voice: string, rate: number): Promise<Blob | null> {
+    const key = `${voice}|${rate}|${text}`;
+    let p = this.clips.get(key);
+    if (!p) {
+      this.cloudChars += text.length;
+      p = fetch("/api/tts", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-passcode": this.passcode },
+        body: JSON.stringify({ text, voice, rate }),
+      })
+        .then(async (res) => {
+          if (res.ok) return res.blob();
+          const err = (await res.json().catch(() => ({}))) as { error?: string };
+          this.onCloudError?.(err.error ?? `HTTP ${res.status}`);
+          return null;
+        })
+        .catch((e: Error) => {
+          this.onCloudError?.(e.message);
+          return null;
+        });
+      p.then((b) => b || this.clips.delete(key));
+      this.clips.set(key, p);
+      if (this.clips.size > 200) this.clips.delete(this.clips.keys().next().value!);
+    }
+    return p;
+  }
+
+  private firstAudio(gen: number): void {
+    if (gen !== this.gen) return;
+    const cb = this.onFirstAudio;
+    this.onFirstAudio = null;
+    cb?.();
+  }
+
+  private playBlob(blob: Blob, gen: number): Promise<void> {
+    return new Promise((resolve) => {
+      const url = URL.createObjectURL(blob);
+      const a = new Audio(url);
+      this.audio = a;
+      const done = () => {
+        URL.revokeObjectURL(url);
+        if (this.audio === a) this.audio = null;
+        resolve();
+      };
+      a.onplaying = () => this.firstAudio(gen);
+      a.onended = done;
+      a.onerror = done;
+      a.onpause = () => a.ended || done(); // cancel() pauses
+      a.play().catch(done);
+    });
+  }
+
+  private playPhone(tag: Tag, lang: Lang, text: string, rate: number, gen: number): Promise<void> {
+    return new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = lang === "en" ? "en-US" : "ja-JP";
+      const uri = lang === "en" ? this.choice.english : tag === "P" ? this.choice.partner : this.choice.teacher;
+      const voice = this.voices.find((v) => v.voiceURI === uri);
+      if (voice) u.voice = voice;
+      u.rate = rate;
+      // A different pitch keeps partner and teacher distinguishable with Android's single ja voice.
+      u.pitch = tag === "P" ? 1 : 0.85;
+      u.onstart = () => this.firstAudio(gen);
+      u.onend = () => resolve();
+      u.onerror = () => resolve();
+      speechSynthesis.speak(u);
+    });
+  }
+
+  cancel(): void {
+    this.gen++;
+    this.pending = 0;
+    this.chain = Promise.resolve();
+    this.audio?.pause();
+    this.audio = null;
+    speechSynthesis.cancel();
+  }
+}

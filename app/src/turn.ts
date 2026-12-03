@@ -1,0 +1,102 @@
+// Calls /api/turn and turns the streamed, line-tagged reply into speakable pieces as early as possible:
+// a piece is emitted at every newline and at every Japanese sentence end (。！？), keeping its tag.
+
+import type { Tag } from "./tts";
+
+export type LineTag = Tag | "META" | "ERR";
+export interface Message {
+  role: "user" | "assistant";
+  content: string;
+}
+
+const TAG_RE = /^\[(P|T|TE|R|META|ERR)\]\s*/;
+const SENTENCE_END = /[。！？!?]/;
+
+export class LineParser {
+  private buf = "";
+  private tag: LineTag = "P";
+  constructor(private emit: (tag: LineTag, text: string) => void) {}
+
+  push(chunk: string): void {
+    this.buf += chunk;
+    this.drain(false);
+  }
+
+  end(): void {
+    this.drain(true);
+  }
+
+  private drain(final: boolean): void {
+    for (;;) {
+      const nl = this.buf.indexOf("\n");
+      if (nl >= 0) {
+        this.piece(this.buf.slice(0, nl));
+        this.buf = this.buf.slice(nl + 1);
+        continue;
+      }
+      // Don't split before the tag is known, or inside META/ERR lines.
+      const headComplete = !this.buf.startsWith("[") || this.buf.includes("]");
+      const m = headComplete ? this.buf.search(SENTENCE_END) : -1;
+      if (m >= 0 && !/^\[(META|ERR)\]/.test(this.buf) && this.tag !== "META" && this.tag !== "ERR") {
+        this.piece(this.buf.slice(0, m + 1));
+        this.buf = this.buf.slice(m + 1);
+        continue;
+      }
+      break;
+    }
+    if (final && this.buf.trim()) {
+      this.piece(this.buf);
+      this.buf = "";
+    }
+  }
+
+  private piece(raw: string): void {
+    let text = raw.trim();
+    const m = TAG_RE.exec(text);
+    if (m) {
+      this.tag = m[1] as LineTag;
+      text = text.slice(m[0].length).trim();
+    }
+    // Skip fragments with nothing speakable (e.g. a lone 」 left after a sentence split).
+    if (text && /[\p{L}\p{N}]/u.test(text)) this.emit(this.tag, text);
+  }
+}
+
+export interface TurnTimings {
+  requestAt: number;
+  firstByteAt?: number;
+  firstPieceAt?: number;
+}
+
+export async function streamTurn(
+  history: Message[],
+  opts: { model: string; passcode: string; signal: AbortSignal },
+  onPiece: (tag: LineTag, text: string) => void,
+  timings: TurnTimings,
+): Promise<void> {
+  const res = await fetch("/api/turn", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-passcode": opts.passcode },
+    body: JSON.stringify({ model: opts.model, history }),
+    signal: opts.signal,
+  });
+  if (!res.ok || !res.body) {
+    const detail = res.status === 401 ? "wrong passcode" : `HTTP ${res.status}`;
+    onPiece("ERR", detail);
+    return;
+  }
+  const parser = new LineParser((tag, text) => {
+    if (tag !== "META" && tag !== "ERR") timings.firstPieceAt ??= performance.now();
+    onPiece(tag, text);
+  });
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    timings.firstByteAt ??= performance.now();
+    parser.push(dec.decode(value, { stream: true }));
+  }
+  parser.push(dec.decode());
+  parser.end();
+}
