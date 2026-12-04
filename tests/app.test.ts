@@ -43,12 +43,16 @@ describe("LineParser", () => {
     expect(parse("[HOOK] 水 = みず。Me's.\n")).toEqual([["HOOK", "水 = みず。Me's."]]);
   });
 
-  it("END and CHAT carry no text", () => {
+  it("END, CHAT and ANSWER-EN carry no text", () => {
     expect(parse("[P] では。\n[END] bye\n")).toEqual([
       ["P", "では。"],
       ["END", ""],
     ]);
     expect(parse("[CHAT]\n")).toEqual([["CHAT", ""]]);
+    expect(parse("[TE] Is it 'to eat' or 'to drink'?\n[ANSWER-EN]\n")).toEqual([
+      ["TE", "Is it 'to eat' or 'to drink'?"],
+      ["ANSWER-EN", ""],
+    ]);
   });
 
   it("drops fragments with nothing speakable", () => {

@@ -35,6 +35,7 @@ import {
   sendQuiz,
 } from "./quickcheck";
 import { WordsDialog, updateWord } from "./words";
+import { closeOnBack } from "./back";
 
 // ---------- settings ----------
 interface Settings {
@@ -268,8 +269,9 @@ window.setInterval(() => {
 
 /** How long to wait after you stop talking before your turn is sent. */
 function patienceFor(): number {
-  return feedback
-    ? Math.max(2500, settings.patienceMs * 2) // thinking aloud in English pauses longer
+  // Thinking aloud in English, or recalling a warm-up word, pauses longer.
+  return feedback || drill
+    ? Math.max(2500, settings.patienceMs * 2)
     : FILLER_RE.test(utterance)
       ? settings.patienceMs * 3
       : settings.patienceMs;
@@ -442,7 +444,7 @@ function wakeCommand(heard: string): boolean {
   return true;
 }
 
-/** Set by the "English" command or a garbled-English turn: the next listen uses the English recognizer once. */
+/** Set by the "English" command, a garbled-English turn, or an `[ANSWER-EN]` reply: the next listen uses the English recognizer once. */
 let englishNext = false;
 
 function listen() {
@@ -766,6 +768,10 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
           replyLines.push("[CHAT]"); // marks the workshop's mini-chat for grading; not spoken
           return;
         }
+        if (tag === "ANSWER-EN") {
+          englishNext = true;
+          return;
+        }
         if (tag === "HOOK") {
           replyLines.push(`[HOOK] ${text}`);
           void storeHook(text);
@@ -849,6 +855,7 @@ async function startLesson() {
     return note("Enter the passcode in Settings first.");
   }
   speaker.unlock(); // inside the tap gesture
+  speaker.holdFocus();
   await requestWakeLock();
   transcriptEl.replaceChildren();
   if (!plan) await loadPlan();
@@ -978,12 +985,18 @@ function drillScore(result: "instant" | "hesitant" | "miss") {
   if (byEar(w)) {
     // The word and its meaning always appear in the transcript; a miss also hears the meaning spoken.
     note(`${w.word}（${w.reading}）: ${w.prompt}`);
-    if (silentIfRight) return drillNext([]);
+    if (silentIfRight) {
+      speaker.chime();
+      return drillNext([]);
+    }
     const reply: { tag: Tag; text: string }[] =
       result === "instant" ? [{ tag: "T", text: "はい！" }] : [{ tag: "TE", text: `${result === "hesitant" ? "Yes, " : ""}${w.prompt}.` }];
     return drillNext(reply);
   }
-  if (silentIfRight) return drillNext([]);
+  if (silentIfRight) {
+    speaker.chime();
+    return drillNext([]);
+  }
   // Instant: a quick はい. Otherwise you hear the word, so a miss still teaches it.
   const reply: { tag: Tag; text: string }[] = [{ tag: "T", text: result === "instant" ? "はい！" : result === "hesitant" ? `はい、${w.word}。` : `${w.word}。` }];
   drillNext(reply);
@@ -1159,6 +1172,7 @@ function resume() {
   stopWakeWords();
   speaker.cancel(); // a replayed line would otherwise be heard by the mic
   speaker.unlock();
+  speaker.holdFocus();
   requestWakeLock();
   nudged = false;
   if (drill) return drillAsk();
@@ -1203,6 +1217,7 @@ function resumeStopped() {
   session.gradedUpTo = Math.min(session.gradedUpTo, history.length);
   lessonCard.setEnabled(false);
   speaker.unlock();
+  speaker.holdFocus();
   requestWakeLock();
   nudged = false;
   note("再開しました");
@@ -1218,6 +1233,7 @@ function stop(reason?: string, opts: { keep?: boolean } = {}) {
   recorder.discard();
   speaker.cancel();
   abortCtl?.abort();
+  speaker.releaseFocus();
   wakeLock?.release().catch(() => {});
   wakeLock = null;
   setState("idle");
@@ -1256,6 +1272,19 @@ startBtn.addEventListener("click", () => {
     listenForResume();
   }
 });
+
+// The car's play/pause buttons drive the lesson. Without handlers, Chrome pauses the focus track and the car resumes its podcast.
+if ("mediaSession" in navigator) {
+  navigator.mediaSession.metadata = new MediaMetadata({ title: "Japanese practice" });
+  navigator.mediaSession.setActionHandler("pause", () => {
+    if (state === "idle" || state === "paused") return;
+    hold();
+    listenForResume();
+  });
+  navigator.mediaSession.setActionHandler("play", () => {
+    if (state === "paused") resume();
+  });
+}
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && state !== "idle" && state !== "paused") pause("画面が隠れたので一時停止しました");
@@ -1427,6 +1456,8 @@ function renderLog() {
 
 // ---------- settings menu ----------
 const settingsDialog = $<HTMLDialogElement>("settings");
+closeOnBack(settingsDialog);
+closeOnBack($<HTMLDialogElement>("words"));
 $("open-settings").addEventListener("click", () => settingsDialog.showModal());
 $("close-settings").addEventListener("click", () => settingsDialog.close());
 // A tap on the backdrop (outside the panel) closes it.

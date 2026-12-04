@@ -11,6 +11,7 @@
     "scenes": "node pipeline/build-scenes.mjs && node pipeline/check-scenes.mjs",
     "migrate": "wrangler d1 migrations apply jp-practice --remote",
     "feedback": "wrangler d1 execute jp-practice --remote --command \"SELECT id, created, scene_id, text FROM requests WHERE status = 'open' ORDER BY id\"",
+    "feedback:done": "node pipeline/feedback-done.mjs",
     "test": "vitest run",
     "test:watch": "vitest"
   },

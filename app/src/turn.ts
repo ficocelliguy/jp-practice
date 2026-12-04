@@ -3,13 +3,13 @@
 
 import type { Tag } from "./tts";
 
-export type LineTag = Tag | "META" | "ERR" | "END" | "HOOK" | "CHAT";
+export type LineTag = Tag | "META" | "ERR" | "END" | "HOOK" | "CHAT" | "ANSWER-EN";
 export interface Message {
   role: "user" | "assistant";
   content: string;
 }
 
-const TAG_RE = /^\[(P|T|TE|R|META|ERR|END|HOOK|CHAT)\]\s*/;
+const TAG_RE = /^\[(P|T|TE|R|META|ERR|END|HOOK|CHAT|ANSWER-EN)\]\s*/;
 /** Lines that are data, not speech: never split at sentence ends. */
 const WHOLE_LINE = /^\[(META|ERR|HOOK)\]/;
 const SENTENCE_END = /[。！？!?]/;
@@ -60,7 +60,7 @@ export class LineParser {
     if (m) {
       this.tag = m[1] as LineTag;
       text = text.slice(m[0].length).trim();
-      if (this.tag === "END" || this.tag === "CHAT") return this.emit(this.tag, "");
+      if (this.tag === "END" || this.tag === "CHAT" || this.tag === "ANSWER-EN") return this.emit(this.tag, "");
     }
     // Skip fragments with nothing speakable (e.g. a lone 」 left after a sentence split).
     if (text && /[\p{L}\p{N}]/u.test(text)) this.emit(this.tag, text);

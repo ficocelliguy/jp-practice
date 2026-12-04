@@ -112,6 +112,30 @@ const HISS_GAIN = 0.0002; // about -74 dBFS
 const SILENT_WAV =
   "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 
+/** A long, near-silent WAV, so Chrome treats it as content rather than a short notification sound. */
+function focusTrackUrl(): string {
+  const rate = 8000;
+  const samples = rate * 30;
+  const buf = new ArrayBuffer(44 + samples * 2);
+  const v = new DataView(buf);
+  const ascii = (at: number, s: string) => [...s].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+  ascii(0, "RIFF");
+  v.setUint32(4, 36 + samples * 2, true);
+  ascii(8, "WAVEfmt ");
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true);
+  v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  ascii(36, "data");
+  v.setUint32(40, samples * 2, true);
+  // Faint noise rather than zeros, in case a fully silent track gets treated as not playing.
+  for (let i = 0; i < samples; i++) v.setInt16(44 + i * 2, Math.round((Math.random() * 2 - 1) * 6), true);
+  return URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+}
+
 export class Speaker {
   private pending = 0;
   private gen = 0; // bumped on cancel so steps from cancelled lines do nothing
@@ -122,6 +146,7 @@ export class Speaker {
   private ctx: AudioContext | null = null;
   private hiss: { src: AudioBufferSourceNode; since: number } | null = null;
   private sleepTimer: number | undefined;
+  private focusTrack: HTMLAudioElement | null = null;
   onFirstAudio: (() => void) | null = null;
   onIdle: (() => void) | null = null;
   onCloudError: ((message: string) => void) | null = null;
@@ -148,6 +173,22 @@ export class Speaker {
     a.play().catch(() => {});
     this.ctx ??= new AudioContext();
     this.ctx.resume().catch(() => {});
+  }
+
+  /**
+   * Keep media focus for the whole lesson. Chrome on Android gives clips under 5 s only transient focus, so
+   * after each TTS line the car (Android Auto) resumes whatever it was playing. Call inside a user gesture.
+   */
+  holdFocus(): void {
+    if (!this.focusTrack) {
+      this.focusTrack = new Audio(focusTrackUrl());
+      this.focusTrack.loop = true;
+    }
+    if (this.focusTrack.paused) this.focusTrack.play().catch(() => {});
+  }
+
+  releaseFocus(): void {
+    this.focusTrack?.pause();
   }
 
   /** Start waking the audio output (e.g. Bluetooth) ahead of speech. */
@@ -220,11 +261,42 @@ export class Speaker {
     }
   }
 
+  /** Queue a short rising two-note chime, e.g. for a right answer. */
+  chime(): void {
+    this.enqueueStep(async () => {
+      const ctx = this.ctx;
+      if (!ctx) return;
+      await this.awake();
+      const t = ctx.currentTime;
+      const gain = ctx.createGain();
+      gain.connect(ctx.destination);
+      gain.gain.setValueAtTime(0.0001, t);
+      for (const [i, freq] of [880, 1320].entries()) {
+        const start = t + i * 0.12;
+        const osc = ctx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        osc.connect(gain);
+        // Ramp each note in and out; a hard start or stop clicks.
+        gain.gain.exponentialRampToValueAtTime(0.25, start + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+        osc.start(start);
+        osc.stop(start + 0.12);
+      }
+      await new Promise((r) => setTimeout(r, 260));
+    });
+  }
+
   private enqueuePause(ms: number): void {
+    this.enqueueStep(() => new Promise<void>((r) => setTimeout(r, ms)));
+  }
+
+  private enqueueStep(step: () => Promise<void>): void {
     const gen = this.gen;
     this.pending++;
     this.chain = this.chain
-      .then(() => (gen === this.gen ? new Promise<void>((r) => setTimeout(r, ms)) : undefined))
+      .then(() => (gen === this.gen ? step() : undefined))
+      .catch(() => {})
       .then(() => {
         if (gen !== this.gen) return;
         this.pending = Math.max(0, this.pending - 1);
