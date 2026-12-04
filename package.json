@@ -10,12 +10,15 @@
     "typecheck": "tsc -p app && tsc -p worker",
     "scenes": "node pipeline/build-scenes.mjs && node pipeline/check-scenes.mjs",
     "migrate": "wrangler d1 migrations apply jp-practice --remote",
-    "feedback": "wrangler d1 execute jp-practice --remote --command \"SELECT id, created, scene_id, text FROM requests WHERE status = 'open' ORDER BY id\""
+    "feedback": "wrangler d1 execute jp-practice --remote --command \"SELECT id, created, scene_id, text FROM requests WHERE status = 'open' ORDER BY id\"",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261201.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
+    "vitest": "^5.1.2",
     "wrangler": "^4.170.0",
     "yaml": "^2.9.1"
   },

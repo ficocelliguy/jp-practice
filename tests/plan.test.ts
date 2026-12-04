@@ -1,0 +1,58 @@
+// parsePlan validates the lesson plan the app sends back with every turn; it's the trust boundary for /api/turn.
+import { describe, expect, it } from "vitest";
+import { SCENES, WORKSHOP, parsePlan } from "../worker/src/lesson";
+
+const scene = SCENES[0];
+const item = { id: "x", word: "水", reading: "みず", gloss: "water", hook: "" };
+
+describe("parsePlan", () => {
+  it("rejects nothing and unknown scenes", () => {
+    expect(parsePlan(null)).toBeNull();
+    expect(parsePlan({ sceneId: "no-such-scene" })).toBeNull();
+    expect(parsePlan({ sceneId: 42 })).toBeNull();
+  });
+
+  it("accepts a valid scene plan", () => {
+    const p = parsePlan({ sceneId: scene.id, tier: 3, twist: 0, warmup: [item], cameos: [], forms: [], reason: "due" });
+    expect(p).toMatchObject({ kind: "scene", sceneId: scene.id, tier: 3, twist: 0, warmup: [item], reason: "due" });
+  });
+
+  it("falls back to tier 2 and no twist on bad values", () => {
+    const p = parsePlan({ sceneId: scene.id, tier: 7, twist: scene.twists.length });
+    expect(p?.tier).toBe(2);
+    expect(p?.twist).toBe(-1);
+    expect(parsePlan({ sceneId: scene.id, twist: 0.5 })?.twist).toBe(-1);
+    expect(parsePlan({ sceneId: scene.id, twist: -2 })?.twist).toBe(-1);
+  });
+
+  it("clips long strings and drops items without a word", () => {
+    const p = parsePlan({
+      sceneId: scene.id,
+      warmup: [{ ...item, gloss: "g".repeat(500) }, { id: "empty", word: "" }, null],
+      reason: "r".repeat(1000),
+    });
+    expect(p?.warmup).toHaveLength(1);
+    expect(p?.warmup[0].gloss).toHaveLength(80);
+    expect(p?.reason).toHaveLength(200);
+  });
+
+  it("caps item lists", () => {
+    const p = parsePlan({ sceneId: scene.id, cameos: Array(20).fill(item) });
+    expect(p?.cameos).toHaveLength(6);
+  });
+
+  it("keeps only real form targets", () => {
+    const p = parsePlan({
+      sceneId: scene.id,
+      forms: [{ word: "食べる", form: "te" }, { word: "食べる", form: "bogus" }, { word: "notaword", form: "te" }, "junk"],
+    });
+    expect(p?.forms).toEqual([{ id: "f:食べる|たべる#te", word: "食べる", reading: "たべる", form: "te" }]);
+  });
+
+  it("workshop plans need words", () => {
+    expect(parsePlan({ kind: "workshop", words: [] })).toBeNull();
+    const p = parsePlan({ sceneId: WORKSHOP, words: Array(9).fill(item) });
+    expect(p).toMatchObject({ kind: "workshop", sceneId: WORKSHOP, tier: 2, twist: -1 });
+    expect(p?.words).toHaveLength(5);
+  });
+});

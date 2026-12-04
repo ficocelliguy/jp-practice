@@ -17,6 +17,7 @@ worker/     Cloudflare Worker: serves the built app and /api/turn (Claude proxy)
 prompts/    partner.md (scene rules), workshop.md (word-workshop rules), tiers.md (per-tier text), review.md (grading), annotate.md
 curriculum/ scenarios/*.yaml, patterns.yaml, vocab/*.tsv → scenes.json + vocab-index.json (generated: npm run scenes)
 pipeline/   build-vocab, build-scenes, check-scenes
+tests/      Vitest unit tests for the pure logic (npm test)
 ```
 
 ## One-time setup

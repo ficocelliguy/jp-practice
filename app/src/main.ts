@@ -879,7 +879,8 @@ async function endLesson() {
   if (!words.length) return stop("おつかれさまでした！");
   drill = new QuickCheck(words, "quiz", sessionId);
   drill.next();
-  drillAsk([{ tag: "TE", text: `Quick quiz: ${words.length} words from today. English to Japanese. Say skip to finish.` }]);
+  note(`Quiz: ${words.length} words from today. English word → say it in Japanese. Say "skip" to finish.`);
+  drillAsk([{ tag: "TE", text: "Quick quiz!" }]);
 }
 
 // ---------- quick-check warm-up (CURRICULUM.md §5a) ----------
@@ -911,8 +912,9 @@ async function startDrill(p: LessonPlan) {
   drill = new QuickCheck(words);
   warmedUp = true;
   drill.next();
-  const listening = words.some(byEar) ? " When I say a word in Japanese, tell me what it means in English." : "";
-  drillAsk([{ tag: "TE", text: `Quick check. I say a word in English, you say it in Japanese.${listening} Say skip to go to the lesson.` }]);
+  const listening = words.some(byEar) ? " 🎧 Japanese word → say what it means in English." : "";
+  note(`Warm-up: English word → say it in Japanese.${listening} Say "skip" to go to the lesson.`);
+  drillAsk([{ tag: "TE", text: "Warm up!" }]);
 }
 
 /** Speak the current prompt (after any lines in `before`), then listen for the answer. */
@@ -921,7 +923,8 @@ function drillAsk(before: { tag: Tag; text: string }[] = []) {
   if (!w) return finishDrill();
   const listenCheck = byEar(w);
   // Listening (and rusty checks): you hear the word in Japanese (shown only after you answer) and reply in English.
-  lastReply = [...before, listenCheck ? { tag: "T", text: w.word } : { tag: "TE", text: w.prompt }];
+  // The listening prompt is framed as a question (「…って何？」) so it doesn't run into the previous Japanese correction.
+  lastReply = [...before, listenCheck ? { tag: "T", text: `${w.word}って何？` } : { tag: "TE", text: w.prompt }];
   for (const l of before) addLine(l.tag, l.text);
   if (listenCheck) addLine("note", "🎧 What does this mean? Answer in English.");
   else addLine("TE", w.prompt);
