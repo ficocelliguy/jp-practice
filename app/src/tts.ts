@@ -21,8 +21,11 @@ export function splitByLanguage(text: string, base: Lang): { lang: Lang; text: s
     const lang: Lang | null = JA_CHAR.test(ch) ? "ja" : LATIN_CHAR.test(ch) ? "en" : null;
     if (!cur) cur = { lang: lang ?? base, text: ch };
     else if (lang && lang !== cur.lang) {
+      // Digits right before Japanese belong to it: "at 3時" reads 3時 (さんじ), not "three" + 時.
+      const digits: string = lang === "ja" ? (cur.text.match(/[0-9０-９][0-9０-９,.]*$/)?.[0] ?? "") : "";
+      if (digits) cur.text = cur.text.slice(0, -digits.length);
       runs.push(cur);
-      cur = { lang, text: ch };
+      cur = { lang, text: digits + ch };
     } else cur.text += ch;
   }
   if (cur) runs.push(cur);
@@ -40,6 +43,8 @@ export function splitByLanguage(text: string, base: Lang): { lang: Lang; text: s
 
 /** Below this (0.9), voices are slowed with pauses rather than by stretching the audio. */
 const MIN_CLEAR_RATE = 0.9;
+/** Longest wait for a cloud clip to download, or to start playing once it has. */
+const CLIP_TIMEOUT_MS = 10_000;
 
 /** Split at commas (、，,) into phrases, merging tiny fragments so pauses fall at natural breaks. */
 export function splitPhrases(text: string): string[] {
@@ -206,10 +211,12 @@ export class Speaker {
         this.enqueue(tag, run.lang, run.text, 1);
         continue;
       }
-      for (const phrase of gapMs ? splitPhrases(run.text) : [run.text]) {
+      // Pauses go between phrases only: one after the last would just delay the mic.
+      const phrases = gapMs ? splitPhrases(run.text) : [run.text];
+      phrases.forEach((phrase, i) => {
+        if (i) this.enqueuePause(gapMs);
         this.enqueue(tag, run.lang, phrase, rate);
-        if (gapMs) this.enqueuePause(gapMs);
-      }
+      });
     }
   }
 
@@ -221,7 +228,10 @@ export class Speaker {
       .then(() => {
         if (gen !== this.gen) return;
         this.pending = Math.max(0, this.pending - 1);
-        if (this.pending === 0) this.onIdle?.();
+        if (this.pending === 0) {
+          this.sleepSoon();
+          this.onIdle?.();
+        }
       });
   }
 
@@ -264,6 +274,7 @@ export class Speaker {
         method: "POST",
         headers: { "content-type": "application/json", "x-passcode": this.passcode },
         body: JSON.stringify({ text, voice, rate }),
+        signal: AbortSignal.timeout(CLIP_TIMEOUT_MS), // a stalled clip falls back to the phone voice
       })
         .then(async (res) => {
           if (res.ok) return res.blob();
@@ -294,12 +305,20 @@ export class Speaker {
       const url = URL.createObjectURL(blob);
       const a = new Audio(url);
       this.audio = a;
+      // Watchdog: a clip that never starts, or never reports its end, mustn't freeze the queue.
+      let watchdog = setTimeout(() => done(), CLIP_TIMEOUT_MS);
       const done = () => {
+        clearTimeout(watchdog);
         URL.revokeObjectURL(url);
         if (this.audio === a) this.audio = null;
         resolve();
       };
-      a.onplaying = () => this.firstAudio(gen);
+      a.onplaying = () => {
+        this.firstAudio(gen);
+        clearTimeout(watchdog);
+        const left = Number.isFinite(a.duration) ? (a.duration - a.currentTime) * 1000 : 30_000;
+        watchdog = setTimeout(() => done(), left + 3000);
+      };
       a.onended = done;
       a.onerror = done;
       a.onpause = () => a.ended || done(); // cancel() pauses
@@ -317,9 +336,15 @@ export class Speaker {
       u.rate = rate;
       // A different pitch keeps partner and teacher distinguishable with Android's single ja voice.
       u.pitch = tag !== "P" ? 0.85 : this.partnerGender === "male" ? 0.7 : 1;
+      // Android sometimes never fires onend (or onerror): give up after a generous estimate of the length.
+      const watchdog = setTimeout(() => finish(), 4000 + (text.length * 300) / rate);
+      const finish = () => {
+        clearTimeout(watchdog);
+        resolve();
+      };
       u.onstart = () => this.firstAudio(gen);
-      u.onend = () => resolve();
-      u.onerror = () => resolve();
+      u.onend = finish;
+      u.onerror = finish;
       speechSynthesis.speak(u);
     });
   }

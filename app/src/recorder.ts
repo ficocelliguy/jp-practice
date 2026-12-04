@@ -10,6 +10,8 @@ export class Recorder {
   lastError = "";
 
   private starting = false;
+  /** Bumped by stop/discard, so a getUserMedia that resolves after them closes its stream instead of recording. */
+  private gen = 0;
 
   /** Recording, or about to be (the mic permission/stream request is in flight). */
   get active(): boolean {
@@ -28,10 +30,16 @@ export class Recorder {
 
   private async open(): Promise<void> {
     if (this.disabled || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") return;
+    const gen = this.gen;
     try {
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       });
+      if (gen !== this.gen) {
+        stream.getTracks().forEach((t) => t.stop()); // stopped or discarded while the mic was opening
+        return;
+      }
+      this.stream = stream;
       this.chunks = [];
       const rec = new MediaRecorder(this.stream);
       rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
@@ -45,6 +53,7 @@ export class Recorder {
 
   /** Stop and return the recording (null if nothing was recorded). */
   stop(): Promise<Blob | null> {
+    this.gen++;
     const rec = this.rec;
     this.rec = null;
     if (!rec || rec.state === "inactive") {
@@ -63,6 +72,7 @@ export class Recorder {
   }
 
   discard(): void {
+    this.gen++;
     if (this.rec && this.rec.state !== "inactive") {
       this.rec.onstop = null;
       this.rec.stop();

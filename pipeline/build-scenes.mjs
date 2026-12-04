@@ -61,20 +61,26 @@ console.log(`curriculum/scenes.json: ${scenes.length} scenes, ${patterns.length}
 
 // word → [dictionary id, reading, gloss, starter hook, conjugation class, pri, jlpt, English loan (0-2), origin], so words picked up
 // mid-session share the dictionary's item ids (and hooks) instead of becoming duplicates. The conjugation
-// class ("v" verb, "i" い-adjective, "na" な-adjective, "" other) decides which form families get tracked
-// (CURRICULUM.md §5); pri and jlpt order the quick-check warm-up (§5a); English loanwords start more familiar.
-// Entries keep core.json's order.
-const conjClass = (pos = []) =>
-  pos.some((p) => /^(v1|v5|vk|vs-i|vs-s|vz)/.test(p))
-    ? "v"
-    : pos.some((p) => p === "adj-i" || p === "adj-ix")
-      ? "i"
-      : pos[0] === "adj-na"
-        ? "na"
-        : "";
+// class decides which form families get tracked (CURRICULUM.md §5) and how they're conjugated when the
+// transcript is searched for them: "v1" ichidan, "v5" godan, "vk" 来る, "vs" する and suru verbs
+// (散歩 → 散歩します), "i" い-adjective, "na" な-adjective, "" other. pri and jlpt order the quick-check
+// warm-up (§5a); English loanwords start more familiar. Entries keep core.json's order.
+const conjClass = (w) => {
+  const pos = w.pos ?? [];
+  if (pos.some((p) => p.startsWith("v1"))) return "v1";
+  if (pos.some((p) => p.startsWith("v5"))) return "v5";
+  if (pos.includes("vk")) return "vk";
+  if (pos.includes("vs-i") || pos.includes("vs-s")) return "vs";
+  if (pos.some((p) => p === "adj-i" || p === "adj-ix")) return "i";
+  // A noun that can also take な (不便, 安全) counts only when it was listed as an adjective: たくさん, 本当
+  // and 大人 are adj-na in JMdict too. Same for suru nouns: 散歩 and 運転 are verbs here, 信号 and 仕事 aren't.
+  if (pos[0] === "adj-na" || (pos.includes("adj-na") && w.cat.startsWith("adjectives"))) return "na";
+  if (pos.includes("vs") && w.cat.startsWith("verbs")) return "vs";
+  return "";
+};
 const index = {};
 for (const w of vocab) {
-  if (!index[w.word]) index[w.word] = [w.id, w.reading, w.gloss, w.hook ?? "", conjClass(w.pos), w.pri ?? 3, w.jlpt ?? 0, w.loan ?? 0, w.origin ?? ""];
+  if (!index[w.word]) index[w.word] = [w.id, w.reading, w.gloss, w.hook ?? "", conjClass(w), w.pri ?? 3, w.jlpt ?? 0, w.loan ?? 0, w.origin ?? ""];
 }
 writeFileSync("curriculum/vocab-index.json", JSON.stringify(index) + "\n");
 console.log(`curriculum/vocab-index.json: ${Object.keys(index).length} words`);

@@ -78,7 +78,7 @@ export function renderPlain(el: HTMLElement, text: string) {
   el.replaceChildren();
   for (const part of text.split(/([\p{Script=Han}々〆ヶ])/u)) {
     if (!part) continue;
-    if (KANJI_RE.test(part) && part.length === 1) {
+    if (KANJI_RE.test(part) && part.length === 1 && part !== "ヶ") {
       const k = document.createElement("span");
       k.className = "k";
       k.textContent = part;
@@ -285,7 +285,7 @@ export class LookupSheet {
   }
 
   private kanjiChips(text: string, data?: KanjiData): HTMLElement | null {
-    const chars = [...new Set([...text].filter((c) => KANJI_RE.test(c) && c !== "々"))];
+    const chars = [...new Set([...text].filter((c) => KANJI_RE.test(c) && c !== "々" && c !== "ヶ"))];
     if (!chars.length) return null;
     const wrap = this.el("div", "chips");
     for (const c of chars) {

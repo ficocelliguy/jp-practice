@@ -79,29 +79,46 @@ export async function streamTurn(
   onPiece: (tag: LineTag, text: string) => void,
   timings: TurnTimings,
 ): Promise<void> {
-  const res = await fetch("/api/turn", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-passcode": opts.passcode },
-    body: JSON.stringify({ model: opts.model, history, plan: opts.plan }),
-    signal: opts.signal,
-  });
-  if (!res.ok || !res.body) {
-    const detail = res.status === 401 ? "wrong passcode" : `HTTP ${res.status}`;
-    onPiece("ERR", detail);
-    return;
+  // A stalled connection (car between cell towers) would otherwise leave the loop waiting forever. Aborting
+  // with an Error, not an AbortError, makes the caller treat it as a failure rather than a Stop.
+  const stall = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const kick = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stall.abort(new Error(`no reply for ${STALL_MS / 1000} s`)), STALL_MS);
+  };
+  kick();
+  try {
+    const res = await fetch("/api/turn", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-passcode": opts.passcode },
+      body: JSON.stringify({ model: opts.model, history, plan: opts.plan }),
+      signal: AbortSignal.any([opts.signal, stall.signal]),
+    });
+    if (!res.ok || !res.body) {
+      const detail = res.status === 401 ? "wrong passcode" : `HTTP ${res.status}`;
+      onPiece("ERR", detail);
+      return;
+    }
+    const parser = new LineParser((tag, text) => {
+      if (tag !== "META" && tag !== "ERR") timings.firstPieceAt ??= performance.now();
+      onPiece(tag, text);
+    });
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      kick();
+      timings.firstByteAt ??= performance.now();
+      parser.push(dec.decode(value, { stream: true }));
+    }
+    parser.push(dec.decode());
+    parser.end();
+  } finally {
+    clearTimeout(timer);
   }
-  const parser = new LineParser((tag, text) => {
-    if (tag !== "META" && tag !== "ERR") timings.firstPieceAt ??= performance.now();
-    onPiece(tag, text);
-  });
-  const reader = res.body.getReader();
-  const dec = new TextDecoder();
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    timings.firstByteAt ??= performance.now();
-    parser.push(dec.decode(value, { stream: true }));
-  }
-  parser.push(dec.decode());
-  parser.end();
 }
+
+/** Longest wait for the reply to start, or between two chunks of it. */
+const STALL_MS = 20_000;

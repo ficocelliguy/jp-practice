@@ -37,7 +37,7 @@ type Turn = { role: "user" | "assistant"; content: string };
 
 const MAX_HISTORY = 24; // messages sent to Claude (trimmed from the front)
 const MAX_TURN_CHARS = 2000;
-const MAX_TOKENS = 400; // replies are 1–5 short lines
+const MAX_TOKENS = 600; // replies are 1–5 short lines; an [EXPLAIN] breakdown runs up to 7
 
 export default {
   async fetch(req, env): Promise<Response> {

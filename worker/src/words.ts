@@ -1,7 +1,7 @@
 // The learner's own data: the My words screen (list, mark hard/known, edit hooks), memory hooks saved during
 // workshops, the quick-check warm-up (CURRICULUM.md §5a), and JSON export/import of everything in D1.
 
-import { VOCAB, parseFormId, formLabel } from "./forms";
+import { VOCAB, parseFormId, formLabel, isVerb } from "./forms";
 import { FAIL_EVENTS, addDays, intervalDays, isDay } from "./lesson";
 import { KNOWN_FROM, NO_USAGE, isHard, nextFamiliarity } from "./familiarity";
 import { schedule } from "./review";
@@ -57,7 +57,7 @@ export async function handleWords(env: Env): Promise<Response> {
   const [items, slips] = await Promise.all([
     env.DB.prepare(
       `SELECT id, kind, text, reading, gloss, box, hard, due, last_seen, hook, hook_source, seen, confident, helped, corrected, asked,
-       misunderstood, familiarity, uses, slips, asks, quiz_right, quiz_wrong, last_outcome FROM items`,
+       misunderstood, familiarity, uses, slips, asks, heard, missed, quiz_right, quiz_wrong, last_outcome FROM items`,
     ).all<WordRow>(),
     env.DB.prepare(
       `SELECT item_id, event, MAX(created) AS at FROM item_events
@@ -197,7 +197,7 @@ const RUSTY_FAMILIARITY = 45;
 function promptFor(gloss: string, cls: string): string {
   let g = gloss.split(";")[0].trim();
   if (g.length > 28) g = g.replace(/\s*\([^)]*\)/g, "").trim();
-  if (cls === "v" && !/^to /i.test(g)) g = `to ${g}`;
+  if (isVerb(cls) && !/^to /i.test(g)) g = `to ${g}`;
   return g;
 }
 

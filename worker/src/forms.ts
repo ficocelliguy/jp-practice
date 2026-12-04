@@ -4,7 +4,7 @@
 
 import vocabIndex from "../../curriculum/vocab-index.json";
 
-/** [id, reading, gloss, hook, class ("v" | "i" | "na" | ""), pri, jlpt, English loan (0-2), origin "lang|word|flags"] */
+/** [id, reading, gloss, hook, class ("v1" | "v5" | "vk" | "vs" | "i" | "na" | ""), pri, jlpt, English loan (0-2), origin "lang|word|flags"] */
 export type IndexEntry = [string, string, string, string, string, number, number, number, string];
 export const VOCAB = vocabIndex as unknown as Record<string, IndexEntry>;
 
@@ -14,6 +14,9 @@ export type FormKey = (typeof VERB_FORMS)[number] | (typeof ADJ_FORMS)[number];
 export const ALL_FORMS = [...new Set<string>([...VERB_FORMS, ...ADJ_FORMS])] as FormKey[];
 
 /** Short label, with an example on 食べる / 高い / 静か, for the prompt and the app. */
+/** Conjugation classes with form families: verbs (ichidan, godan, 来る, する) and adjectives. */
+export const isVerb = (cls: string) => cls === "v1" || cls === "v5" || cls === "vk" || cls === "vs";
+
 export const FORM_LABEL: Record<"v" | "i" | "na", Partial<Record<FormKey, string>>> = {
   v: {
     masu: "ます (食べます)",
@@ -29,7 +32,7 @@ export const FORM_LABEL: Record<"v" | "i" | "na", Partial<Record<FormKey, string
 };
 
 export function formsFor(cls: string): FormKey[] {
-  return cls === "v" ? [...VERB_FORMS] : cls === "i" || cls === "na" ? [...ADJ_FORMS] : [];
+  return isVerb(cls) ? [...VERB_FORMS] : cls === "i" || cls === "na" ? [...ADJ_FORMS] : [];
 }
 
 export const formId = (wordId: string, form: FormKey) => `f:${wordId}#${form}`;
@@ -45,8 +48,85 @@ export function parseFormId(id: string): { wordId: string; word: string; form: F
 export const classOf = (word: string) => VOCAB[word]?.[4] ?? "";
 
 export function formLabel(word: string, form: FormKey): string {
-  const cls = classOf(word) as "v" | "i" | "na";
-  return FORM_LABEL[cls]?.[form] ?? form;
+  const cls = classOf(word);
+  return FORM_LABEL[isVerb(cls) ? "v" : (cls as "i" | "na")]?.[form] ?? form;
+}
+
+const I_ROW: Record<string, string> = { う: "い", く: "き", ぐ: "ぎ", す: "し", つ: "ち", ぬ: "に", ぶ: "び", む: "み", る: "り" };
+const A_ROW: Record<string, string> = { う: "わ", く: "か", ぐ: "が", す: "さ", つ: "た", ぬ: "な", ぶ: "ば", む: "ま", る: "ら" };
+const TE: Record<string, string> = { う: "って", つ: "って", る: "って", く: "いて", ぐ: "いで", す: "して", ぬ: "んで", ぶ: "んで", む: "んで" };
+
+/** One spelling's forms; null: a spelling this class can't conjugate (not ending as the class expects). */
+function conjugate(s: string, cls: string): Partial<Record<FormKey, string[]>> | null {
+  const verb = (stem: string, te: string, nai: string): Partial<Record<FormKey, string[]>> => ({
+    masu: [stem + "ます"],
+    masen: [stem + "ません"],
+    mashita: [stem + "ました"],
+    te: [te],
+    nai: [nai + "ない", nai + "なかった"],
+    ta: [te.slice(0, -1) + (te.endsWith("で") ? "だ" : "た")],
+    tai: [stem + "たい", stem + "たく"],
+  });
+  const last = s.slice(-1);
+  const body = s.slice(0, -1);
+  switch (cls) {
+    case "v1":
+      return last === "る" ? verb(body, body + "て", body) : null;
+    case "v5": {
+      if (!I_ROW[last]) return null;
+      const iku = /(行|い|ゆ)く$/.test(s); // 行く: 行って, not 行いて
+      const forms = verb(body + I_ROW[last], body + (iku ? "って" : TE[last]), body + A_ROW[last]);
+      if (s === "ある") delete forms.nai; // its negative is plain ない, which would match everything
+      return forms;
+    }
+    case "vk": {
+      if (!s.endsWith("る")) return null;
+      const k = s.slice(0, -2); // 来る / くる → "" (+ 来 or き/こ)
+      const kanji = s.endsWith("来る");
+      return verb(k + (kanji ? "来" : "き"), k + (kanji ? "来て" : "きて"), k + (kanji ? "来" : "こ"));
+    }
+    case "vs": {
+      const n = s.endsWith("する") ? s.slice(0, -2) : s; // する itself, 勉強する, or the noun 散歩
+      return verb(n + "し", n + "して", n + "し");
+    }
+    case "i": {
+      if (last !== "い") return null;
+      const stem = s.endsWith("いい") ? s.slice(0, -2) + "よ" : body; // いい → よくない, かっこいい → かっこよかった
+      return { neg: [stem + "くない", stem + "くなかった", stem + "くありません"], past: [stem + "かった"], te: [stem + "くて"] };
+    }
+    case "na":
+      return { neg: [s + "じゃな", s + "ではな", s + "じゃありません"], past: [s + "でした", s + "だった"], te: [s + "で"] };
+  }
+  return null;
+}
+
+/**
+ * Strings in a transcript that show each form of a verb/adjective was said, for both its written form and its
+ * reading, as [form, key] pairs. A pair with form "" is a decoy: a longer form that contains a shorter one's key
+ * (静かです contains 静かで, 食べたい contains 食べた), so matching longest first and blanking each match
+ * credits the right form. Kana-only keys need 3 characters, so みて doesn't match inside other words.
+ */
+export function formKeys(word: string, reading: string, cls: string): [FormKey | "", string][] {
+  const out = new Map<string, FormKey | "">();
+  for (const s of new Set([word, reading])) {
+    const forms = s && conjugate(s, cls);
+    if (!forms) continue;
+    for (const [f, keys] of Object.entries(forms) as [FormKey, string[]][]) for (const k of keys) out.set(k, f);
+    if (cls === "na") for (const d of ["です", "だ", "な", "に"]) if (!out.has(s + d)) out.set(s + d, "");
+  }
+  return [...out].filter(([k]) => /\p{Script=Han}/u.test(k) || k.length >= 3).map(([k, f]) => [f, k]);
+}
+
+/** Which forms a (normalized) line says, given formKeys' pairs: longest key first, each match blanked out. */
+export function formsSaid(text: string, keys: [FormKey | "", string][]): Set<FormKey> {
+  let t = text;
+  const out = new Set<FormKey>();
+  for (const [f, k] of [...keys].sort((a, b) => b[1].length - a[1].length)) {
+    if (!t.includes(k)) continue;
+    if (f) out.add(f);
+    t = t.split(k).join("□".repeat(k.length));
+  }
+  return out;
 }
 
 export interface FormTarget {

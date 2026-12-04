@@ -430,6 +430,7 @@ function wakeCommand(heard: string): boolean {
     stopResumable();
   } else if (isEndRequest(heard)) {
     stopWakeWords();
+    if (streaming) abortCtl?.abort(); // settles the cut-off reply, so [WRAPUP] follows it in history
     addLine("you", heard);
     nudged = false;
     if (drill) stop("おつかれさまでした！");
@@ -550,6 +551,13 @@ function askForEnglish(prompt: string) {
 /** Local voice commands that never need the model. Only short utterances count as commands. */
 function handleCommand(heard: string): boolean {
   const t = squash(heard);
+  if (EXPLAIN_RE.test(t)) {
+    const line = lastJapaneseLine();
+    if (!line) return false;
+    addLine("you", heard);
+    void sendTurn(`[EXPLAIN] 「${line}」`, "");
+    return true;
+  }
   if (t.length > 16) return false;
   if (/^(english|englishplease|イングリッシュ|イングリッシュプリーズ|英語モード|えいごモード)$/.test(t)) {
     addLine("you", heard);
@@ -587,6 +595,16 @@ function handleCommand(heard: string): boolean {
     return true;
   }
   return false;
+}
+
+// "Break that down" / "explain that" / 説明して: the teacher takes the last Japanese line apart in English.
+// The Japanese recognizer may hear the English as Latin letters or katakana.
+const EXPLAIN_RE =
+  /^(breakthat(one)?down|breakitdown|breakdown|explainthat|explainthat(sentence|line)|explainit|ブレイクダウン|ブレークダウン|説明して|せつめいして|説明してください|せつめいしてください|今の(文|ぶん)?を?説明して(ください)?|解説して(ください)?|かいせつして(ください)?)(please)?$/;
+/** The partner's last Japanese line, or the teacher's when the last reply had none. */
+function lastJapaneseLine(): string {
+  const p = lastReply.filter((l) => l.tag === "P").at(-1) ?? lastReply.filter((l) => l.tag === "T" || l.tag === "R").at(-1);
+  return p?.text ?? "";
 }
 
 const squash = (heard: string) => heard.replace(/[\s。、！？!?.,']/g, "").toLowerCase();
@@ -703,6 +721,24 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   abortCtl = new AbortController();
   const signal = abortCtl.signal;
   streaming = true;
+  // Close this turn in history exactly once. Runs synchronously on abort, so whatever aborts (Stop, pause,
+  // a wake-word 終わり) sees settled history before it grades or sends the next turn.
+  let settled = false;
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    streaming = false;
+    if (replyLines.length) history.push({ role: "assistant", content: replyLines.join("\n") });
+    else history.pop(); // keep user/assistant alternation intact
+  };
+  signal.addEventListener(
+    "abort",
+    () => {
+      settle();
+      void flushAnnotations(); // lines shown before the interruption still get their lookups
+    },
+    { once: true },
+  );
   try {
     await streamTurn(
       history,
@@ -745,14 +781,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
       timings,
     );
   } catch (e) {
-    if ((e as Error).name === "AbortError") {
-      // Paused/stopped mid-reply: keep history alternating user/assistant.
-      streaming = false;
-      if (replyLines.length) history.push({ role: "assistant", content: replyLines.join("\n") });
-      else history.pop();
-      void flushAnnotations(); // lines shown before the interruption still get their lookups
-      return;
-    }
+    if ((e as Error).name === "AbortError") return settle(); // the abort listener has already settled it
     failed = true;
     note(`Network error: ${(e as Error).message}`);
   }
@@ -767,16 +796,13 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   localStorage.setItem("turnLog", JSON.stringify(turnLog.slice(-200)));
   renderLog();
 
-  if (replyLines.length) {
-    history.push({ role: "assistant", content: replyLines.join("\n") });
-  } else {
-    history.pop(); // keep user/assistant alternation intact
-  }
+  if (signal.aborted) return; // cut off after the last line arrived: settled already, and the aborter moves on
+  settle();
   if (failed && !replyLines.length) return pause("エラーで一時停止しました");
   if (endRequested) {
     // Finish the goodbye, then grade/save the session (and quiz, if the lesson had no warm-up).
     speaker.onIdle = () => state === "speaking" && endLesson();
-    if (!speaker.speaking && state !== "idle") endLesson();
+    if (!speaker.speaking && state !== "idle" && state !== "paused") endLesson();
     return;
   }
   if (!speaker.speaking && (state === "speaking" || state === "thinking")) listen();
@@ -799,7 +825,18 @@ async function storeHook(line: string) {
 }
 
 // ---------- session control ----------
+let starting = false; // a Start tap is still loading; state stays idle until the scene begins
 async function start() {
+  if (starting) return;
+  starting = true;
+  try {
+    await startLesson();
+  } finally {
+    starting = false;
+  }
+}
+
+async function startLesson() {
   if (resumable) {
     // A new lesson instead of resuming: the stopped one is already saved.
     resumable = false;
@@ -1060,7 +1097,7 @@ let grading: Promise<void> = Promise.resolve();
 async function gradeTurns(s: NonNullable<typeof session>, turns: Message[]) {
   const from = Math.min(s.gradedUpTo, turns.length);
   const fresh = turns.slice(from);
-  const spoken = fresh.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$/.test(t.content));
+  const spoken = fresh.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$|^\[EXPLAIN\]/.test(t.content));
   if (spoken.length < (from ? 1 : 2)) return;
   const pending = document.createElement("div");
   pending.className = "line line-note";
@@ -1169,6 +1206,7 @@ function resumeStopped() {
 
 function stop(reason?: string, opts: { keep?: boolean } = {}) {
   feedback = null;
+  englishNext = false;
   saveDrill();
   disarmPatience();
   listener.abort();
@@ -1186,10 +1224,12 @@ function stop(reason?: string, opts: { keep?: boolean } = {}) {
  *  dropped from that point on (Claude sees the part that was shown, as if it had been interrupted). */
 function interrupt() {
   if (state !== "speaking") return;
+  const next = streaming ? null : speaker.onIdle; // what was due after this speech: listen, endLesson, finishDrill…
   speaker.onIdle = null;
   speaker.cancel();
   abortCtl?.abort();
-  listen();
+  next?.();
+  if (state === "speaking") listen();
 }
 
 statusEl.addEventListener("click", interrupt);
@@ -1415,9 +1455,9 @@ form.addEventListener("input", () => {
   settings.cloudPartnerMale = String(f.get("cloudPartnerMale") ?? settings.cloudPartnerMale);
   settings.cloudTeacher = String(f.get("cloudTeacher") ?? settings.cloudTeacher);
   settings.cloudEnglish = String(f.get("cloudEnglish") ?? settings.cloudEnglish);
-  settings.partnerVoice = String(f.get("partnerVoice") ?? "");
-  settings.teacherVoice = String(f.get("teacherVoice") ?? "");
-  settings.englishVoice = String(f.get("englishVoice") ?? "");
+  settings.partnerVoice = String(f.get("partnerVoice") ?? settings.partnerVoice);
+  settings.teacherVoice = String(f.get("teacherVoice") ?? settings.teacherVoice);
+  settings.englishVoice = String(f.get("englishVoice") ?? settings.englishVoice);
   settings.audioOnly = f.get("audioOnly") === "on";
   settings.dualAsr = f.get("dualAsr") === "on";
   settings.furigana = f.get("furigana") === "on";
@@ -1630,6 +1670,7 @@ $("clear-log").addEventListener("click", () => {
   renderLog();
 });
 $("test-voices").addEventListener("click", () => {
+  if (state !== "idle") return note("Stop the lesson before testing voices.");
   speaker.unlock();
   speaker.onIdle = null;
   speaker.speak("P", "いらっしゃいませ。温めますか？");

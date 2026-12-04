@@ -3,7 +3,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import reviewPrompt from "../../prompts/review.md";
-import { ALL_FORMS, VOCAB, formLabel, formTarget, type FormKey } from "./forms";
+import { ALL_FORMS, VOCAB, classOf, formLabel, formTarget, parseFormId, type FormKey } from "./forms";
 import { NO_USAGE, countUsage, isHard, nextFamiliarity, outcomeFromUsage, startFamiliarity, type Usage } from "./familiarity";
 import { PATTERNS, WORKSHOP, addDays, getScene, intervalDays, isDay, parsePlan, type LessonPlan } from "./lesson";
 
@@ -150,7 +150,7 @@ export function schedule(row: { box: number; due: string } | null, outcome: stri
   const wasDue = row.due <= today;
   const drop = (n: number) => {
     const to = Math.max(0, box - n);
-    box = row.box === 6 ? Math.max(3, to) : to; // one slip after a month isn't never knowing it
+    box = row.box === 6 ? 3 : to; // one slip after a month isn't never knowing it: back to 3, not 0 (§5)
   };
   switch (outcome) {
     case "confident":
@@ -208,7 +208,7 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
   if (!plan || !sessionId || !history.length) return json({ error: "bad_request" }, 400);
   const today = isDay(body.today) ? body.today : new Date().toISOString().slice(0, 10);
   const started = typeof body.started === "string" ? body.started.slice(0, 40) : new Date().toISOString();
-  const learnerTurns = history.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$/.test(t.content)).length;
+  const learnerTurns = history.filter((t) => t.role === "user" && !/^\[(START|SILENCE|WRAPUP)\]$|^\[EXPLAIN\]/.test(t.content)).length;
   if (learnerTurns < (context.length ? 1 : 2)) return json({ skipped: "too_short", learnerTurns });
 
   const targets = targetsFor(plan);
@@ -245,8 +245,8 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
     return json({ error: m.replace(/\s+/g, " ").slice(0, 300) }, 502);
   }
 
-  return json(
-    await saveReview(env.DB, review, {
+  const save = () =>
+    saveReview(env.DB, review, {
       sessionId,
       plan,
       history,
@@ -255,8 +255,19 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
       learnerTurns,
       model: typeof body.model === "string" ? body.model.slice(0, 20) : "",
       continued: context.length > 0,
-    }),
-  );
+    });
+  // The grading is already paid for: a transient D1 error gets one retry (the writes are one batch, so a
+  // failed attempt left nothing half-saved), and a lasting one is reported instead of a bare 500.
+  try {
+    return json(await save());
+  } catch {
+    await new Promise((r) => setTimeout(r, 500));
+    try {
+      return json(await save());
+    } catch (err) {
+      return json({ error: `save failed: ${((err as Error)?.message ?? "error").replace(/\s+/g, " ").slice(0, 300)}` }, 500);
+    }
+  }
 }
 
 function turns(raw: unknown, max: number): Turn[] {
@@ -333,18 +344,22 @@ export async function saveReview(
   // Words you already track that came up on their own count too: every use, correction and question is
   // read off the transcript (familiarity.ts), not only the targets the grader looked at.
   const tracked = (
-    await db.prepare("SELECT id, text, reading, gloss, hook, kind FROM items WHERE kind IN ('produce', 'incidental')").all<{
+    await db.prepare("SELECT id, text, reading, gloss, hook, kind, familiarity FROM items WHERE kind IN ('produce', 'incidental')").all<{
       id: string;
       text: string;
       reading: string;
       gloss: string;
       hook: string;
       kind: string;
+      familiarity: number | null;
     }>()
   ).results;
+  const famOf = new Map(tracked.map((r) => [r.id, r.familiarity ?? undefined]));
   const wordList = [
-    ...[...graded.values()].filter((g) => g.target.kind === "produce" || g.target.kind === "form").map((g) => ({ id: g.target.id, word: g.target.text, reading: g.target.reading })),
-    ...tracked.filter((r) => !graded.has(r.id)).map((r) => ({ id: r.id, word: r.text, reading: r.reading, strict: true })),
+    ...[...graded.values()]
+      .filter((g) => g.target.kind === "produce" || g.target.kind === "form")
+      .map((g) => ({ id: g.target.id, word: g.target.text, reading: g.target.reading, form: parseFormId(g.target.id)?.form, cls: classOf(g.target.text), fam: famOf.get(g.target.id) })),
+    ...tracked.filter((r) => !graded.has(r.id)).map((r) => ({ id: r.id, word: r.text, reading: r.reading, strict: true, fam: r.familiarity ?? undefined })),
   ];
   const usage = countUsage(s.history, wordList, review.corrections ?? [], review.offbase ?? []);
   let extra = 0;
@@ -384,7 +399,7 @@ export async function saveReview(
       if (!row && target.kind === "produce" && !target.review) {
         stmts.push(
           db.prepare(
-            "INSERT INTO items (id, kind, text, reading, gloss, box, due, hook, hook_source, familiarity) VALUES (?1, 'produce', ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8)",
+            "INSERT OR IGNORE INTO items (id, kind, text, reading, gloss, box, due, hook, hook_source, familiarity) VALUES (?1, 'produce', ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8)",
           ).bind(id, target.text, target.reading, target.gloss, addDays(today, 1), target.hook, target.hook ? "starter" : "", startFamiliarity(VOCAB[target.text]?.[7])),
         );
       }
@@ -419,8 +434,10 @@ export async function saveReview(
   const significant = allCorrections.filter((c) => c.kind === "significant").length;
   const USED = ["confident", "helped", "corrected_simple"];
   const prevOutcome = new Map((prevReview?.items ?? []).map((i) => [i.id, i.outcome as string]));
+  // The transcript-corrected outcome (moves), not the grader's raw one: a use the grader missed still counts.
+  const finalOutcome = new Map(moves.map((m) => [m.id, m.outcome as string]));
   const used = produceTargets.filter(
-    (w) => USED.includes(graded.get(w.id)?.outcome ?? "") || USED.includes(prevOutcome.get(w.id) ?? ""),
+    (w) => USED.includes(finalOutcome.get(w.id) ?? "") || USED.includes(prevOutcome.get(w.id) ?? ""),
   ).length;
   // Saved as one review for the whole session: newer outcomes win, except a not_used one.
   const merged: Review = prevReview

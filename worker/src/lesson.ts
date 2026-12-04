@@ -4,7 +4,7 @@
 import curriculum from "../../curriculum/scenes.json";
 import tiersPrompt from "../../prompts/tiers.md";
 import kanjiData from "../../app/src/data/kanji.json";
-import { VOCAB, classOf, formLabel, formTarget, formsFor, pickForms, type FormKey, type FormTarget } from "./forms";
+import { VOCAB, classOf, formLabel, formTarget, formsFor, isVerb, pickForms, type FormKey, type FormTarget } from "./forms";
 
 export interface Scene {
   id: string;
@@ -200,7 +200,7 @@ function workshopBlock(plan: LessonPlan): string {
     const pieces = kanjiPieces(w.word);
     if (pieces.length) lines.push(`  Kanji pieces: ${pieces.join("; ")}`);
     const cls = classOf(w.word);
-    if (cls) lines.push(`  ${cls === "v" ? "Verb" : "Adjective"}: good for the form ladder (${formsFor(cls).map((f) => formLabel(w.word, f).split(" ")[0]).join(", ")}).`);
+    if (formsFor(cls).length) lines.push(`  ${isVerb(cls) ? "Verb" : "Adjective"}: good for the form ladder (${formsFor(cls).map((f) => formLabel(w.word, f).split(" ")[0]).join(", ")}).`);
   }
   lines.push(...formLines(plan.forms));
   return lines.join("\n");

@@ -4,9 +4,11 @@
 //   - corrected on it (the fix changed or supplied that word) → down
 //   - asked what it means or how to say it → down
 //   - heard it (partner/teacher line) and answered sensibly → a little up; answered off-base or didn't follow → down
+//   - asked for that line to be broken down ([EXPLAIN]) → down, like not following it, except for words already known
 // plus the grader's per-session outcome for target words, quiz answers, and warm-up answers (said and listening). Below HARD_BELOW a word
 // counts as hard (shorter review intervals, picked for workshops and the end-of-lesson quiz).
 
+import { formKeys, formsSaid, type FormKey } from "./forms";
 export const FAMILIARITY_NEW = 40;
 /** English loanwords start higher: ホテル (a plain loan) you can often guess; コンビニ (shortened/Japan-made) less so. */
 export const LOAN_START = [FAMILIARITY_NEW, 50, 60];
@@ -96,10 +98,18 @@ export function wordKeys(word: string, reading: string, strict = false): string[
   if (r && r !== w && ok(r)) keys.add(r);
   if (/[ぁ-ん]$/.test(w) && w.length > 1) {
     const stem = w.slice(0, -1);
-    if (HAS_KANJI.test(stem) || stem.length >= (strict ? 3 : 2)) keys.add(stem);
+    if (HAS_KANJI.test(stem)) keys.add(stem);
+    else if (stem.length >= (strict ? 3 : 2)) for (const k of kanaStems(w)) keys.add(k);
   }
-  if (!strict && r.length >= 3 && /[うくぐすつぬぶむるい]$/.test(r)) keys.add(r.slice(0, -1));
+  if (!strict && r.length >= 3 && /[うくぐすつぬぶむるい]$/.test(r)) for (const k of kanaStems(r)) keys.add(k);
   return [...keys];
+}
+
+/** A kana word's conjugation stems. A bare い-adjective stem is often another word (からい → から, あまい →
+ *  あまり, やすい → やすみ), so those get their conjugated endings instead (からくない, からかった, からそう). */
+function kanaStems(s: string): string[] {
+  const stem = s.slice(0, -1);
+  return s.endsWith("い") ? ["く", "かっ", "そう", "すぎ"].map((e) => stem + e) : [stem];
 }
 
 export interface Turn {
@@ -111,7 +121,17 @@ export interface Correction {
   correct: string;
 }
 const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * Does a quoted line (a correction's "said", an off-base flag) refer to this learner line? The quote may be a
+ * fragment of the line; the line may only sit inside the quote when it's nearly all of it, so a short 「はい」
+ * doesn't inherit a flag meant for a longer line that happens to contain it.
+ */
+const refersTo = (quote: string, line: string) =>
+  Boolean(quote && line) && (line.includes(quote) || (quote.includes(line) && line.length >= quote.length * 0.8));
+/** Asking what a word means, right after it: 何ですか / なんて / どういう意味 / 英語で, not 何時 / 何人 / 何か. */
+const ASK_AFTER = "[^。？?]{0,4}?(何(?=です|だ|て|と|って|[？?]|$)|なん(?=です|だ|て)|どういう|意味|英語で)";
 const MARKER = /^\[(START|SILENCE|WRAPUP)\]$/;
+const EXPLAIN = /^\[EXPLAIN\]\s*(.*)$/s;
 /** A reply showing the learner didn't follow what was just said. */
 const LOST = /^(え|ええ|はい|あの)?[？?]?(わから|分から|わかりません|分かりません|知らない|しらない|もう一度|もういちど|もう一回|ゆっくり|何ですか|なんですか|何て|なんて|どういう|すみません[？?]?$)/;
 const EN_QUESTION = /\b(what (does|is|was)|what's|how (do|would|can) (you|i) say|mean|meaning|in japanese|in english)\b/i;
@@ -129,12 +149,23 @@ const tagged = (reply: string, tags: string[]) =>
  */
 export function countUsage(
   history: Turn[],
-  words: { id: string; word: string; reading: string; strict?: boolean }[],
+  /** fam: current familiarity, if tracked. A known word (KNOWN_FROM+) in a line you asked to break down is
+   *  probably not what you wanted explained, so it isn't marked down. */
+  words: { id: string; word: string; reading: string; strict?: boolean; form?: FormKey; cls?: string; fam?: number }[],
   corrections: Correction[],
   /** learner lines the grader judged off-base: they answered something other than what was said */
   offbase: string[] = [],
 ): Map<string, Usage> {
-  const keyed = words.map((w) => ({ id: w.id, word: w.word, keys: wordKeys(w.word, w.reading, w.strict) })).filter((w) => w.keys.length);
+  // A form item (食べる#tai) is found by its own conjugation (食べたい), not the dictionary word's keys, and
+  // apart from them: 食べます is the word and the ます form, never the たい form.
+  const keyed = words
+    .map((w) => {
+      if (!w.form) return { id: w.id, word: w.word, fam: w.fam, keys: wordKeys(w.word, w.reading, w.strict), formKeys: null };
+      const all = formKeys(w.word, w.reading, w.cls ?? "").map(([f, k]): [FormKey | "", string] => [f, normJa(k)]);
+      return { id: w.id, word: w.word, fam: w.fam, keys: all.filter(([f]) => f === w.form).map(([, k]) => k), formKeys: all, form: w.form };
+    })
+    .filter((w) => w.keys.length);
+  const formItems = keyed.filter((w) => w.formKeys);
   const out = new Map<string, Usage>();
   const bump = (id: string, k: keyof Usage) => {
     const u = out.get(id) ?? { ...NO_USAGE };
@@ -146,23 +177,35 @@ export function countUsage(
   // Longest keys first; each match is blanked out so a shorter word can't also match inside it
   // (カード inside ポイントカード, 金 inside 現金).
   const byLength = keyed
+    .filter((w) => !w.formKeys)
     .flatMap((w) => w.keys.map((k) => ({ id: w.id, k })))
     .sort((a, b) => b.k.length - a.k.length);
   const found = (raw: string): Set<string> => {
-    let t = normJa(raw);
+    const n = normJa(raw);
+    let t = n;
     const ids = new Set<string>();
     for (const { id, k } of byLength) {
       if (!t.includes(k)) continue;
       ids.add(id);
       t = t.split(k).join("□".repeat(k.length));
     }
+    for (const w of formItems) if (formsSaid(n, w.formKeys!).has(w.form!)) ids.add(w.id);
     return ids;
   };
 
   for (let i = 0; i < history.length; i++) {
     const t = history[i];
     if (t.role !== "user" || MARKER.test(t.content)) continue;
-    const prev = history[i - 1]?.role === "assistant" ? history[i - 1].content : "";
+    // Asked to break a line down: its words weren't followed, except ones already known well.
+    const explain = EXPLAIN.exec(t.content);
+    if (explain) {
+      const ids = found(explain[1]);
+      for (const w of keyed) if (ids.has(w.id) && (w.fam ?? 0) < KNOWN_FROM) bump(w.id, "missed");
+      continue;
+    }
+    // After a breakdown the partner repeats the line; following it then isn't fresh recognition.
+    const afterExplain = EXPLAIN.test(history[i - 2]?.content ?? "");
+    const prev = history[i - 1]?.role === "assistant" && !afterExplain ? history[i - 1].content : "";
     const reply = history[i + 1]?.role === "assistant" ? history[i + 1].content : "";
     // What the learner said: both transcripts of a mixed turn; [EN] turns are English.
     const english = t.content.startsWith("[EN]");
@@ -176,7 +219,7 @@ export function countUsage(
       const heardIds = found(heardText);
       const lost =
         LOST.test(n) ||
-        offbaseN.some((o) => n.includes(o) || o.includes(n)) ||
+        offbaseN.some((o) => refersTo(o, n)) ||
         ((english || /\[ASR-EN\]/.test(t.content)) && EN_QUESTION.test(text));
       for (const w of keyed) {
         if (!heardIds.has(w.id) || inLineIds.has(w.id)) continue; // saying it yourself is a use, below
@@ -199,14 +242,14 @@ export function countUsage(
       return nr && (n.includes(nr.slice(0, 6)) || nr.includes(n.slice(0, 6)));
     });
     const rLines = tagged(reply, ["R"]);
-    const fix = fixes.find((f) => f.said && (n.includes(f.said) || f.said.includes(n)));
+    const fix = fixes.find((f) => refersTo(f.said, n));
     const corrected = Boolean(fix) || rLines.length > 0;
     const fixIds = found(fix ? fix.correct : rLines.join(" "));
 
     for (const w of keyed) {
       const inLine = inLineIds.has(w.id);
       // Asked in Japanese: 「温めるは何ですか」「温めるってどういう意味」「〜は英語で何ですか」
-      if (inLine && w.keys.some((k) => new RegExp(`${esc(k)}[^。？?]{0,4}(何|なん|どういう|意味|英語で)`).test(n))) {
+      if (inLine && w.keys.some((k) => new RegExp(`${esc(k)}${ASK_AFTER}`).test(n))) {
         bump(w.id, "asks");
         continue;
       }

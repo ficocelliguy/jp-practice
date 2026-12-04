@@ -14,6 +14,17 @@ Japanese, answers out loud within a few seconds, and corrects me without deraili
 - Teacher jumps in every line - make many lines just between me and the roleplayer, with the teacher largely providing corrections. premptive teacher comments should be more for hard concepts or other things I am likely to miss just from an in-world remark (needs testing)
 - make a simple local command for all of the buttons like pause or end lesson (needs testing)
 
+## 0b. Bug fixes — remove each item once completed
+From a code review on 2026-12-03, worst first. Delete a line when its fix lands; delete the section when it's empty.
+
+**Wrong things taught or tracked**
+- Homographs: first TSV row wins (`adjectives-2.tsv` sorts before `adjectives.tsv`), so 辛い is taught as つらい in the food scenes and 一日 as ついたち; also 何, 紅葉, 〜時, 開く. Key vocab by `word|reading` or let scenes pick the reading. `pipeline/build-scenes.mjs:16,77`, `worker/src/forms.ts:9`
+- 大変 and 暇 still get no な class: `build-vocab.mjs` keeps only the first JMdict sense's part of speech (大変 → adv, 暇 → n). Keep the union of all senses' `partOfSpeech`, then re-check the classes `build-scenes.mjs` assigns. `pipeline/build-vocab.mjs:238`
+
+**Hands-free loop**
+- Pause/Feedback/Resume during a loading step (next scene, grading, warm-up fetch) bails the step and later `listen()`s with no session. `main.ts:834,872,1024`
+- STT drops genuine repeats (「はい、はい」) and can stop emitting finals if Android re-segments earlier results. `app/src/stt.ts:58`
+
 ## 1. Requirements
 
 **Conversation**

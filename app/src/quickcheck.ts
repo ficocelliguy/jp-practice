@@ -74,10 +74,24 @@ export function matches(heard: string[], w: QcWord): boolean {
     if (HAS_KANJI.test(s) || s.length >= 2) keys.push(s);
   }
   if (reading.length >= 3) keys.push(stem(reading));
+  // Two-kana verbs (いく, のむ, する, みる): the stem alone is one kana, so match the conjugated forms instead.
+  if (reading.length === 2 && /^to /i.test(w.prompt)) keys.push(...shortVerbForms(reading));
   return heard.some((h) => {
     const t = norm(h);
     return keys.some((k) => k && t.includes(k));
   });
+}
+
+const I_ROW: Record<string, string> = { う: "い", く: "き", ぐ: "ぎ", す: "し", つ: "ち", ぬ: "に", ぶ: "び", む: "み", る: "り" };
+/** Conjugated forms long enough to match safely, for a verb whose reading is two kana. */
+function shortVerbForms(reading: string): string[] {
+  if (reading === "する") return ["します", "して", "した", "しない", "しよう"];
+  if (reading === "くる") return ["きます", "きて", "きた", "こない"];
+  const [first, last] = [...reading];
+  const forms: string[] = [];
+  if (I_ROW[last]) forms.push(first + I_ROW[last]); // 行きます, 飲みます; for る also godan あります
+  if (last === "る") forms.push(...["ま", "て", "た", "な"].map((s) => first + s)); // ichidan: みます, ねて
+  return forms;
 }
 
 const STOP_WORDS = new Set(["to", "a", "an", "the", "be", "is", "its", "it", "something", "someone", "thing", "one", "of", "it's", "um", "uh", "like", "means", "mean", "that", "i", "think"]);

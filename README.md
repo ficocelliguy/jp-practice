@@ -45,6 +45,7 @@ Open the URL in Chrome → Settings → enter passcode → **Test voices** → �
 - [ ] Recognizer restarts on its own every turn, with no taps (note any beeps).
 - [ ] Not cut off mid-sentence; try pausing with えーと. Tune *Patience* in Settings.
 - [ ] Voice commands: もう一度, ゆっくり, ちょっと待って (pause), 終わり (wrap-up).
+- [ ] Say 説明して or "break that down" after a partner line: the teacher takes that line apart in English, then the partner says it again.
 - [ ] A deliberate simple mistake gets a quick spoken fix; a big one gets "say it again" (green line).
 - [ ] "英語で説明して" gets a short English explanation, then back to Japanese.
 - [ ] Silence ~15 s → clerk prompts you; ~60 s → pauses.
