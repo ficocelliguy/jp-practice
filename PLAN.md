@@ -9,6 +9,8 @@ Japanese, answers out loud within a few seconds, and corrects me without deraili
 ---
 
 ## 0. TODO
+- marking feedback as completed somehow
+- chrome also blocks the mic entirely if the feature to listen in both english and japanese is enabled
 - app gets cut off sometimes when it starts speaking when used over bluetooth (needs testing)
 - No real way to end lesson (needs testing)
 - Teacher jumps in every line - make many lines just between me and the roleplayer, with the teacher largely providing corrections. premptive teacher comments should be more for hard concepts or other things I am likely to miss just from an in-world remark (needs testing)

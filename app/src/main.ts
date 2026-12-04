@@ -924,10 +924,12 @@ function drillAsk(before: { tag: Tag; text: string }[] = []) {
   const listenCheck = byEar(w);
   // Listening (and rusty checks): you hear the word in Japanese (shown only after you answer) and reply in English.
   // The listening prompt is framed as a question (「…って何？」) so it doesn't run into the previous Japanese correction.
-  lastReply = [...before, listenCheck ? { tag: "T", text: `${w.word}って何？` } : { tag: "TE", text: w.prompt }];
+  // The English prompt is a short question too, so a bare word like "cold" isn't heard as a stray fragment.
+  const ask = `What is "${w.prompt}"?`;
+  lastReply = [...before, listenCheck ? { tag: "T", text: `${w.word}って何？` } : { tag: "TE", text: ask }];
   for (const l of before) addLine(l.tag, l.text);
   if (listenCheck) addLine("note", "🎧 What does this mean? Answer in English.");
-  else addLine("TE", w.prompt);
+  else addLine("TE", ask);
   englishNext = listenCheck;
   void flushAnnotations();
   setState("speaking");
