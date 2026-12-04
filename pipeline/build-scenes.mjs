@@ -1,6 +1,8 @@
 // Compiles curriculum/scenarios/*.yaml + curriculum/patterns.yaml into curriculum/scenes.json, which the Worker
 // (prompt scene block, lesson picker) and the app (scene menu) import. Produce words are resolved against
-// curriculum/vocab/core.json so each carries its dictionary id, reading and gloss.
+// curriculum/vocab/core.json so each carries its dictionary id, reading and gloss. A produce word with more
+// than one reading (辛い: からい, つらい) gets the preferred one (see `preferred` below) unless the scene
+// names it as 'word|reading'.
 //
 //   node pipeline/build-scenes.mjs
 //
@@ -12,8 +14,11 @@ import { parse } from "yaml";
 const DIR = "curriculum/scenarios";
 const patterns = parse(readFileSync("curriculum/patterns.yaml", "utf8"));
 const vocab = JSON.parse(readFileSync("curriculum/vocab/core.json", "utf8")).words;
-const byWord = new Map();
-for (const w of vocab) if (!byWord.has(w.word)) byWord.set(w.word, w);
+const byKey = new Map(vocab.map((w) => [w.id, w]));
+// One entry per written word: lowest pri wins, then the earlier one (file order puts adjectives-2.tsv's つらい first).
+const preferred = new Map();
+for (const w of vocab) if (!preferred.has(w.word) || w.pri < preferred.get(w.word).pri) preferred.set(w.word, w);
+const lookup = (key) => (key.includes("|") ? byKey.get(key) : preferred.get(key));
 
 const files = readdirSync(DIR).filter((f) => f.endsWith(".yaml")).sort();
 const missing = [];
@@ -30,9 +35,10 @@ const scenes = files.map((f, order) => {
     partner: s.partner,
     goal_en: s.goal_en,
     patterns: s.patterns ?? [],
-    produce: (s.produce ?? []).map((word) => {
-      const w = byWord.get(word);
-      if (!w) missing.push(`${s.id}: ${word}`);
+    produce: (s.produce ?? []).map((key) => {
+      const w = lookup(key);
+      if (!w) missing.push(`${s.id}: ${key}`);
+      const word = key.split("|")[0];
       return { id: w?.id ?? word, word, reading: w?.reading ?? "", gloss: w?.gloss ?? "", hook: w?.hook ?? "" };
     }),
     recognize: s.recognize ?? [],
@@ -78,9 +84,16 @@ const conjClass = (w) => {
   if (pos.includes("vs") && w.cat.startsWith("verbs")) return "vs";
   return "";
 };
+const entry = (w) => [w.id, w.reading, w.gloss, w.hook ?? "", conjClass(w), w.pri ?? 3, w.jlpt ?? 0, w.loan ?? 0, w.origin ?? ""];
 const index = {};
+const homographs = {};
 for (const w of vocab) {
-  if (!index[w.word]) index[w.word] = [w.id, w.reading, w.gloss, w.hook ?? "", conjClass(w), w.pri ?? 3, w.jlpt ?? 0, w.loan ?? 0, w.origin ?? ""];
+  if (preferred.get(w.word) === w) index[w.word] = entry(w);
+  else homographs[w.id] = entry(w);
 }
 writeFileSync("curriculum/vocab-index.json", JSON.stringify(index) + "\n");
 console.log(`curriculum/vocab-index.json: ${Object.keys(index).length} words`);
+// The other readings of written words that have more than one, keyed 'word|reading', for the Worker to find
+// when it knows the reading (forms.ts entryOf).
+writeFileSync("curriculum/vocab-homographs.json", JSON.stringify(homographs, null, 0).replace(/\],"/g, '],\n"') + "\n");
+console.log(`curriculum/vocab-homographs.json: ${Object.keys(homographs).length} other readings`);

@@ -213,8 +213,15 @@ function loanOf(word, e) {
   return misc.has("abbr") || sources.some((l) => l.wasei) ? 1 : 2;
 }
 
+// Parts of speech from every sense that applies to this reading, first sense first: 大変 lists adj-na only
+// in its second sense, 暇 in its third.
+function posOf(e, reading) {
+  const senses = e.sense.filter((s) => !s.appliesToKana?.length || s.appliesToKana.includes("*") || s.appliesToKana.includes(reading));
+  return [...new Set(senses.flatMap((s) => s.partOfSpeech))];
+}
+
 const out = [];
-const report = { missing: [], ambiguous: [], dupes: [] };
+const report ={ missing: [], ambiguous: [], dupes: [] };
 const seen = new Map();
 for (const it of items) {
   const key = `${it.word}|${it.reading}`;
@@ -235,7 +242,7 @@ for (const it of items) {
     pri: it.pri,
     gloss: it.note || sense?.gloss.slice(0, 3).map((g) => g.text).join("; ") || "",
     hook: it.hook || undefined,
-    pos: sense?.partOfSpeech,
+    pos: e && posOf(e, it.reading),
     jlpt: jlptOf(it, e),
     common: e ? [...e.kanji, ...e.kana].some((k) => k.common) : undefined,
     loan: loanOf(it.word, e) || undefined,

@@ -1,6 +1,6 @@
 // Verb/adjective form families: conjugation keys and telling which form a line used.
 import { describe, expect, it } from "vitest";
-import { formKeys, formsFor, formsSaid, formTarget, parseFormId, type FormKey } from "../worker/src/forms";
+import { classOf, entryOf, formKeys, formsFor, formsSaid, formTarget, parseFormId, type FormKey } from "../worker/src/forms";
 import { normJa } from "../worker/src/familiarity";
 
 const said = (line: string, word: string, reading: string, cls: string) =>
@@ -70,7 +70,7 @@ describe("formsSaid", () => {
 
 describe("form ids", () => {
   it("parses a form id", () => {
-    expect(parseFormId("f:食べる|たべる#te")).toEqual({ wordId: "食べる|たべる", word: "食べる", form: "te" });
+    expect(parseFormId("f:食べる|たべる#te")).toEqual({ wordId: "食べる|たべる", word: "食べる", reading: "たべる", form: "te" });
   });
   it("rejects unknown forms and non-form ids", () => {
     expect(parseFormId("f:食べる|たべる#bogus")).toBeNull();
@@ -85,5 +85,17 @@ describe("form ids", () => {
     expect(formTarget("食べる", "te")).toEqual({ id: "f:食べる|たべる#te", word: "食べる", reading: "たべる", form: "te" });
     expect(formTarget("高い", "tai")).toBeNull(); // adjectives have no たい form
     expect(formTarget("notaword", "te")).toBeNull();
+  });
+  it("homographs: the lower-pri reading by default, the reading given otherwise", () => {
+    expect(entryOf("辛い")?.[0]).toBe("辛い|からい");
+    expect(entryOf("辛い", "つらい")?.[0]).toBe("辛い|つらい");
+    expect(entryOf("辛い", "からい")?.[0]).toBe("辛い|からい");
+    expect(entryOf("開く")?.[0]).toBe("開く|あく");
+    expect(entryOf("一日")?.[0]).toBe("一日|いちにち");
+    expect(formTarget("開く", "te", "ひらく")?.id).toBe("f:開く|ひらく#te");
+  });
+  it("な-adjectives whose adj-na sense isn't the first one", () => {
+    expect(classOf("大変")).toBe("na");
+    expect(classOf("暇")).toBe("na");
   });
 });

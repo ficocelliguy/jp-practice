@@ -12,7 +12,7 @@ goal_en: Buy a meal ticket for a large ramen, hand it over, and choose how firm 
 
 patterns: [ni-shimasu, o-onegaishimasu, ko-so-a, wa-arimasu-ka, te-linking]
 
-produce: [食券, 大盛り, 水, 買う, 押す, 辛い, 多い]
+produce: [食券, 大盛り, 水, 買う, 押す, 辛い|からい, 多い]
 
 recognize:
   - 先に食券をお願いします

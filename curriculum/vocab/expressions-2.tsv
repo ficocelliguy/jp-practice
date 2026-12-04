@@ -101,7 +101,6 @@ word	reading	pri	note	hook	jmdict
 〜日間	にちかん	2	days (duration: 三日間)	
 〜年	ねん	1	year (2026年); years	
 〜日	にち	1	day of month (11日 on)	
-一日	ついたち	1	1st of the month	
 二日	ふつか	1	2nd; two days	
 三日	みっか	1	3rd; three days	
 四日	よっか	1	4th; four days	
@@ -113,6 +112,7 @@ word	reading	pri	note	hook	jmdict
 十日	とおか	2	10th; ten days	
 二十日	はつか	2	20th; twenty days	
 一日	いちにち	1	one day; all day	
+一日	ついたち	1	1st of the month	
 
 そうですね	そうですね	1	that's right; let me see	
 なるほど	なるほど	1	I see	

@@ -435,7 +435,7 @@ function wakeCommand(heard: string): boolean {
     if (streaming) abortCtl?.abort(); // settles the cut-off reply, so [WRAPUP] follows it in history
     addLine("you", heard);
     nudged = false;
-    if (drill) stop("おつかれさまでした！");
+    if (drill || !session) stop("おつかれさまでした！"); // no session: paused while loading
     else sendTurn("[WRAPUP]", "");
   } else if (FEEDBACK_RE.test(t)) {
     stopWakeWords();
@@ -673,7 +673,7 @@ function finishFeedback(reply: string) {
     return note(reply);
   }
   setState("speaking");
-  speaker.onIdle = () => state === "speaking" && (drill ? drillAsk() : listen());
+  speaker.onIdle = () => state === "speaking" && carryOn();
   speaker.speak("TE", reply);
 }
 
@@ -874,20 +874,22 @@ async function endLesson() {
   listener.abort();
   setState("thinking");
   statusLabel.textContent = "採点中…";
+  const step = beginLoad();
   await finishSession();
-  if (state !== "thinking") return; // stopped meanwhile
+  if (loading !== step) return; // stopped meanwhile
   let words: QuickCheck["words"] = [];
   try {
     words = (await fetchQuiz(settings.passcode, sessionId)).words;
   } catch (e) {
     note(`Quiz unavailable (${(e as Error).message}).`);
   }
-  if (state !== "thinking") return;
-  if (!words.length) return stop("おつかれさまでした！");
-  drill = new QuickCheck(words, "quiz", sessionId);
-  drill.next();
-  note(`Quiz: ${words.length} words from today. English word → say it in Japanese. Say "skip" to finish.`);
-  drillAsk([{ tag: "TE", text: "Quick quiz!" }]);
+  endLoad(step, () => {
+    if (!words.length) return stop("おつかれさまでした！");
+    drill = new QuickCheck(words, "quiz", sessionId);
+    drill.next();
+    note(`Quiz: ${words.length} words from today. English word → say it in Japanese. Say "skip" to finish.`);
+    drillAsk([{ tag: "TE", text: "Quick quiz!" }]);
+  });
 }
 
 // ---------- quick-check warm-up (CURRICULUM.md §5a) ----------
@@ -908,20 +910,22 @@ function showQuickcheckStatus() {
 async function startDrill(p: LessonPlan) {
   setState("thinking");
   lessonCard.setEnabled(false);
+  const step = beginLoad();
   let words: QuickCheck["words"] = [];
   try {
     words = (await fetchQuickcheck(settings.passcode)).words;
   } catch (e) {
     note(`Quick check unavailable (${(e as Error).message}).`);
   }
-  if (state !== "thinking") return; // stopped meanwhile
-  if (!words.length) return beginScene(p);
-  drill = new QuickCheck(words);
-  warmedUp = true;
-  drill.next();
-  const listening = words.some(byEar) ? " 🎧 Japanese word → say what it means in English." : "";
-  note(`Warm-up: English word → say it in Japanese.${listening} Say "skip" to go to the lesson.`);
-  drillAsk([{ tag: "TE", text: "Warm up!" }]);
+  endLoad(step, () => {
+    if (!words.length) return beginScene(p);
+    drill = new QuickCheck(words);
+    warmedUp = true;
+    drill.next();
+    const listening = words.some(byEar) ? " 🎧 Japanese word → say what it means in English." : "";
+    note(`Warm-up: English word → say it in Japanese.${listening} Say "skip" to go to the lesson.`);
+    drillAsk([{ tag: "TE", text: "Warm up!" }]);
+  });
 }
 
 /** Speak the current prompt (after any lines in `before`), then listen for the answer. */
@@ -1075,10 +1079,40 @@ async function nextScene() {
   const current = session?.plan.sceneId;
   void finishSession();
   planPicked = false;
+  const step = beginLoad();
   await loadPlan({ exclude: current });
-  if (state !== "thinking") return; // stopped meanwhile
-  if (!plan) return pause("次の場面を読み込めませんでした");
-  beginScene(plan);
+  endLoad(step, () => (plan ? beginScene(plan) : pause("次の場面を読み込めませんでした")));
+}
+
+// A loading step (next scene, end-of-lesson grading, warm-up fetch) runs with no session. Pause and
+// Feedback don't cancel it: its next move waits in afterLoad until Resume or the end of feedback.
+let loading: object | null = null;
+let afterLoad: (() => void) | null = null;
+
+function beginLoad(): object {
+  afterLoad = null;
+  return (loading = {});
+}
+
+/** The step's loading is done: go on now, or keep `next` for carryOn if paused or in feedback. Stop drops it. */
+function endLoad(step: object, next: () => void) {
+  if (loading !== step) return;
+  loading = null;
+  if (state === "thinking" && !feedback) next();
+  else afterLoad = next;
+}
+
+/** Back from a pause or feedback: finish a loading step, re-ask the drill word, or listen. */
+function carryOn() {
+  if (loading) return setState("thinking"); // endLoad goes on when it's done
+  if (afterLoad) {
+    const next = afterLoad;
+    afterLoad = null;
+    setState("thinking");
+    return next();
+  }
+  if (drill) return drillAsk();
+  listen();
 }
 
 /** Load the plan for the next Start (picker's choice unless opts name a scene or tier). */
@@ -1175,14 +1209,13 @@ function resume() {
   speaker.holdFocus();
   requestWakeLock();
   nudged = false;
-  if (drill) return drillAsk();
-  if (streaming) {
+  if (streaming && !drill) {
     // The reply is still arriving: speak the rest of it, then listen (sendTurn does that when it ends).
     setState("thinking");
     speaker.onIdle = () => !streaming && state === "speaking" && listen();
     return;
   }
-  listen();
+  carryOn();
 }
 
 /** Replay one transcript line in its own voice. Interrupts whatever is playing. */
@@ -1227,6 +1260,8 @@ function resumeStopped() {
 function stop(reason?: string, opts: { keep?: boolean } = {}) {
   feedback = null;
   englishNext = false;
+  loading = null;
+  afterLoad = null;
   saveDrill();
   disarmPatience();
   listener.abort();

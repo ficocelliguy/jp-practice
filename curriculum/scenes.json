@@ -537,11 +537,11 @@
      "hook": "push the \"Aw, Sue (osu)\" button"
     },
     {
-     "id": "辛い|つらい",
+     "id": "辛い|からい",
      "word": "辛い",
-     "reading": "つらい",
-     "gloss": "painful, hard to bear",
-     "hook": "Sue rides (tsurai) on through the pain"
+     "reading": "からい",
+     "gloss": "spicy",
+     "hook": "curry (karai) is spicy"
     },
     {
      "id": "多い|おおい",
@@ -2184,11 +2184,11 @@
      "hook": "\"chew, mon! (chuumon)\": order and eat"
     },
     {
-     "id": "辛い|つらい",
+     "id": "辛い|からい",
      "word": "辛い",
-     "reading": "つらい",
-     "gloss": "painful, hard to bear",
-     "hook": "Sue rides (tsurai) on through the pain"
+     "reading": "からい",
+     "gloss": "spicy",
+     "hook": "curry (karai) is spicy"
     },
     {
      "id": "魚|さかな",
@@ -2689,11 +2689,11 @@
      "hook": "\"oh, she (oishii) cooks great\""
     },
     {
-     "id": "辛い|つらい",
+     "id": "辛い|からい",
      "word": "辛い",
-     "reading": "つらい",
-     "gloss": "painful, hard to bear",
-     "hook": "Sue rides (tsurai) on through the pain"
+     "reading": "からい",
+     "gloss": "spicy",
+     "hook": "curry (karai) is spicy"
     },
     {
      "id": "甘い|あまい",
@@ -4588,10 +4588,10 @@
      "hook": "a cog key (kagi)"
     },
     {
-     "id": "一日|ついたち",
+     "id": "一日|いちにち",
      "word": "一日",
-     "reading": "ついたち",
-     "gloss": "1st of the month",
+     "reading": "いちにち",
+     "gloss": "one day; all day",
      "hook": ""
     },
     {

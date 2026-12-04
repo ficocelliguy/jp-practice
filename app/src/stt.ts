@@ -43,25 +43,19 @@ export class Listener {
     // Android often ends a recognizer (or the user's quick reply trips an early end) without ever marking
     // the interim text final. Keep the last interim so onend can commit it instead of dropping it.
     let pending = "";
-    // Rebuild this recognizer's whole transcript on every event and pass on only the new final text.
-    // Reading all results (not just from resultIndex) also absorbs Android's habit, in continuous mode,
-    // of repeating earlier phrases inside later results.
-    let emitted = "";
+    const finals = new FinalText();
     rec.onresult = (e: any) => {
       if (rec !== this.rec) return;
-      let finals = "";
+      const results: (string | null)[] = [];
       let partial = "";
       for (let i = 0; i < e.results.length; i++) {
         const r = e.results[i];
         const text: string = r[0]?.transcript ?? "";
+        results.push(r.isFinal ? text : null);
         if (!r.isFinal) partial += text;
-        else if (finals && text.startsWith(finals)) finals = text; // repeats everything so far
-        else if (!finals.endsWith(text)) finals += text;
       }
-      if (finals.length > emitted.length && finals.startsWith(emitted)) {
-        this.ev.onFinal(finals.slice(emitted.length));
-        emitted = finals;
-      }
+      const added = finals.take(results);
+      if (added) this.ev.onFinal(added);
       pending = partial;
       this.ev.onPartial(partial);
     };
@@ -99,5 +93,35 @@ export class Listener {
 
   get active(): boolean {
     return this.rec !== null;
+  }
+}
+
+/**
+ * The final text a recognizer hasn't passed on yet. Every event carries all results so far, read by index:
+ * a phrase said twice (はい、はい) arrives as two results and counts twice, and an earlier result that
+ * Android rewrites is left as first passed on without blocking the ones after it.
+ */
+export class FinalText {
+  private seen: string[] = [];
+  private said = "";
+
+  /** Each result's transcript, null while it isn't final; returns the text that's new. */
+  take(results: (string | null)[]): string {
+    let out = "";
+    results.forEach((text, i) => {
+      if (text === null) return;
+      const before = this.seen[i];
+      this.seen[i] = text;
+      let added = "";
+      if (before === undefined) {
+        // Android, in continuous mode, can start a new result with everything said so far.
+        added = this.said && text.length > this.said.length && text.startsWith(this.said) ? text.slice(this.said.length) : text;
+      } else if (text.length > before.length && text.startsWith(before)) {
+        added = text.slice(before.length);
+      }
+      out += added;
+      this.said += added;
+    });
+    return out;
   }
 }

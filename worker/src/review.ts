@@ -3,7 +3,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import reviewPrompt from "../../prompts/review.md";
-import { ALL_FORMS, VOCAB, classOf, formLabel, formTarget, parseFormId, type FormKey } from "./forms";
+import { ALL_FORMS, classOf, entryOf, formLabel, formTarget, parseFormId, type FormKey } from "./forms";
 import { NO_USAGE, countUsage, isHard, nextFamiliarity, outcomeFromUsage, startFamiliarity, type Usage } from "./familiarity";
 import { PATTERNS, WORKSHOP, addDays, getScene, intervalDays, isDay, parsePlan, type LessonPlan } from "./lesson";
 
@@ -334,7 +334,7 @@ export async function saveReview(
   // Words picked up along the way: dictionary words keep their dictionary id; others get 'w:<word>'.
   for (const w of (review.incidental ?? []).slice(0, 12)) {
     if (!w.word || targets.some((t) => t.text === w.word)) continue;
-    const dict = VOCAB[w.word];
+    const dict = entryOf(w.word, w.reading);
     const target: Target = dict
       ? { id: dict[0], kind: "produce", text: w.word, reading: dict[1], gloss: dict[2], hook: dict[3], review: false }
       : { id: `w:${w.word.slice(0, 40)}`, kind: "produce", text: w.word.slice(0, 40), reading: w.reading.slice(0, 40), gloss: w.gloss.slice(0, 80), hook: "", review: false };
@@ -358,7 +358,7 @@ export async function saveReview(
   const wordList = [
     ...[...graded.values()]
       .filter((g) => g.target.kind === "produce" || g.target.kind === "form")
-      .map((g) => ({ id: g.target.id, word: g.target.text, reading: g.target.reading, form: parseFormId(g.target.id)?.form, cls: classOf(g.target.text), fam: famOf.get(g.target.id) })),
+      .map((g) => ({ id: g.target.id, word: g.target.text, reading: g.target.reading, form: parseFormId(g.target.id)?.form, cls: classOf(g.target.text, g.target.reading), fam: famOf.get(g.target.id) })),
     ...tracked.filter((r) => !graded.has(r.id)).map((r) => ({ id: r.id, word: r.text, reading: r.reading, strict: true, fam: r.familiarity ?? undefined })),
   ];
   const usage = countUsage(s.history, wordList, review.corrections ?? [], review.offbase ?? []);
@@ -400,13 +400,13 @@ export async function saveReview(
         stmts.push(
           db.prepare(
             "INSERT OR IGNORE INTO items (id, kind, text, reading, gloss, box, due, hook, hook_source, familiarity) VALUES (?1, 'produce', ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8)",
-          ).bind(id, target.text, target.reading, target.gloss, addDays(today, 1), target.hook, target.hook ? "starter" : "", startFamiliarity(VOCAB[target.text]?.[7])),
+          ).bind(id, target.text, target.reading, target.gloss, addDays(today, 1), target.hook, target.hook ? "starter" : "", startFamiliarity(entryOf(target.text, target.reading)?.[7])),
         );
       }
       continue;
     }
     const box = schedule(row, outcome, today);
-    const fam = nextFamiliarity(row?.familiarity ?? (target.kind === "form" ? null : startFamiliarity(VOCAB[target.text]?.[7])), outcome, u);
+    const fam = nextFamiliarity(row?.familiarity ?? (target.kind === "form" ? null : startFamiliarity(entryOf(target.text, target.reading)?.[7])), outcome, u);
     const hard = isHard(fam);
     const due = addDays(today, intervalDays(box, hard));
     const counter = COUNTER[outcome as Outcome];

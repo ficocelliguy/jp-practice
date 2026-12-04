@@ -1,7 +1,7 @@
 // The learner's own data: the My words screen (list, mark hard/known, edit hooks), memory hooks saved during
 // workshops, the quick-check warm-up (CURRICULUM.md §5a), and JSON export/import of everything in D1.
 
-import { VOCAB, parseFormId, formLabel, isVerb } from "./forms";
+import { ALL_ENTRIES, entryOf, parseFormId, formLabel, isVerb } from "./forms";
 import { FAIL_EVENTS, addDays, intervalDays, isDay } from "./lesson";
 import { KNOWN_FROM, NO_USAGE, isHard, nextFamiliarity } from "./familiarity";
 import { schedule } from "./review";
@@ -156,7 +156,7 @@ async function resolveItem(db: D1Database, id: string, word: string, reading: st
     if (r) return { ...r, isNew: false };
   }
   if (!word) return null;
-  const e = VOCAB[word];
+  const e = entryOf(word, reading);
   const wid = e ? e[0] : `w:${word}`;
   const r = await db.prepare("SELECT id, kind, text, reading, gloss, hook FROM items WHERE id = ?1").bind(wid).first<{
     id: string;
@@ -208,7 +208,7 @@ async function quickcheckPool(db: D1Database) {
     db.prepare("SELECT word_id FROM quickcheck").all<{ word_id: string }>(),
   ]);
   const skip = new Set([...items.results.map((r) => r.id), ...checked.results.map((r) => r.word_id)]);
-  return Object.entries(VOCAB)
+  return ALL_ENTRIES
     .map(([word, e], order) => ({ word, e, order }))
     .filter(({ e }) => e[5] === 1 && !skip.has(e[0]))
     .sort((a, b) => (b.e[6] || 0) - (a.e[6] || 0) || a.order - b.order);
@@ -249,7 +249,7 @@ async function listenWords(db: D1Database, n: number) {
       .all<{ id: string; text: string; reading: string; gloss: string }>()
   ).results;
   return rows.map((r) => {
-    const e = VOCAB[r.text];
+    const e = entryOf(r.text, r.reading);
     return { id: r.id, word: r.text, reading: r.reading, prompt: promptFor(e?.[2] ?? r.gloss, e?.[4] ?? ""), gloss: e?.[2] ?? r.gloss, dir: "listen" as const };
   });
 }
@@ -262,7 +262,7 @@ async function recallWords(db: D1Database, n: number) {
       .bind(n)
       .all<{ word_id: string }>()
   ).results;
-  const byId = new Map(Object.entries(VOCAB).map(([word, e]) => [e[0], { word, e }]));
+  const byId = new Map(ALL_ENTRIES.map(([word, e]) => [e[0], { word, e }]));
   return rows.flatMap(({ word_id }) => {
     const hit = byId.get(word_id);
     if (!hit) return [];
@@ -309,7 +309,7 @@ export async function handleQuickcheckResult(req: Request, env: Env): Promise<Re
   const b = await body<{ today?: unknown; results?: unknown }>(req);
   if (!b || !Array.isArray(b.results)) return json({ error: "bad_request" }, 400);
   const day = today(b.today);
-  const byId = new Map(Object.entries(VOCAB).map(([word, e]) => [e[0], { word, e }]));
+  const byId = new Map(ALL_ENTRIES.map(([word, e]) => [e[0], { word, e }]));
   const now = new Date().toISOString();
   const stmts: D1PreparedStatement[] = [];
   const moves: { id: string; result: string; famFrom: number; famTo: number }[] = [];
@@ -429,7 +429,7 @@ export async function handleQuiz(req: Request, env: Env): Promise<Response> {
       ).results,
     );
   }
-  const words = picked.map((r) => ({ id: r.id, word: r.text, reading: r.reading, prompt: promptFor(r.gloss, VOCAB[r.text]?.[4] ?? "") }));
+  const words = picked.map((r) => ({ id: r.id, word: r.text, reading: r.reading, prompt: promptFor(r.gloss, entryOf(r.text, r.reading)?.[4] ?? "") }));
   return json({ words });
 }
 

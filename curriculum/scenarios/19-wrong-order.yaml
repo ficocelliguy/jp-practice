@@ -12,7 +12,7 @@ goal_en: Tell the server this isn't what you ordered, say what you did order, an
 
 patterns: [ja-nai-desu, past-mashita, masu-negative, noun-clause, kedo-but, ni-shimasu]
 
-produce: [頼む, 違う, 来る, 待つ, 注文, 辛い, 魚]
+produce: [頼む, 違う, 来る, 待つ, 注文, 辛い|からい, 魚]
 
 recognize:
   - お待たせしました。麻婆豆腐定食です

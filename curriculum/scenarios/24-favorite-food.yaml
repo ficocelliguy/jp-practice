@@ -12,7 +12,7 @@ goal_en: Tell him which Japanese foods and drinks you like or don't like and why
 
 patterns: [ga-suki, kara-because, kedo-but, tai-desu, add-time-place]
 
-produce: [好き, 嫌い, 美味しい, 辛い, 甘い, 食べる, 飲む, 魚]
+produce: [好き, 嫌い, 美味しい, 辛い|からい, 甘い, 食べる, 飲む, 魚]
 
 recognize:
   - 日本の食べ物は何が好きですか

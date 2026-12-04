@@ -4,7 +4,7 @@
 import curriculum from "../../curriculum/scenes.json";
 import tiersPrompt from "../../prompts/tiers.md";
 import kanjiData from "../../app/src/data/kanji.json";
-import { VOCAB, classOf, formLabel, formTarget, formsFor, isVerb, pickForms, type FormKey, type FormTarget } from "./forms";
+import { VOCAB, classOf, entryOf, formLabel, formTarget, formsFor, isVerb, pickForms, type FormKey, type FormTarget } from "./forms";
 
 export interface Scene {
   id: string;
@@ -199,7 +199,7 @@ function workshopBlock(plan: LessonPlan): string {
     lines.push(`  Memory hook: ${w.hook || "none yet (make one together)"}`);
     const pieces = kanjiPieces(w.word);
     if (pieces.length) lines.push(`  Kanji pieces: ${pieces.join("; ")}`);
-    const cls = classOf(w.word);
+    const cls = classOf(w.word, w.reading);
     if (formsFor(cls).length) lines.push(`  ${isVerb(cls) ? "Verb" : "Adjective"}: good for the form ladder (${formsFor(cls).map((f) => formLabel(w.word, f).split(" ")[0]).join(", ")}).`);
   }
   lines.push(...formLines(plan.forms));
@@ -336,7 +336,7 @@ export async function pickLesson(
       .all<ItemRow>()
   ).results.filter((r) => !own.has(r.id));
   // Forms: weak/due ones first, then a new form of one of this scene's verbs or adjectives.
-  const forms = await pickForms(db, opts.today, scene.produce.map((w) => w.word), tier === 1 ? 1 : 2);
+  const forms = await pickForms(db, opts.today, scene.produce, tier === 1 ? 1 : 2);
   return {
     kind: "scene",
     sceneId: scene.id,
@@ -396,14 +396,14 @@ async function workshopPlan(db: D1Database, today: string, reason: string, repea
   const progress = new Set(
     (await db.prepare("SELECT scene_id FROM scene_progress WHERE runs > 0").all<{ scene_id: string }>()).results.map((r) => r.scene_id),
   );
-  const fresh = (word: string, why: string): PlanItem | null => {
-    const e = VOCAB[word];
+  const fresh = (word: string, reading: string, why: string): PlanItem | null => {
+    const e = entryOf(word, reading);
     if (!e || tracked.has(e[0]) || !e[4]) return null;
     return { id: e[0], word, reading: e[1], gloss: e[2].split(";")[0], hook: e[3], why };
   };
   for (const s of SCENES.filter((s) => !progress.has(s.id)).slice(0, 4)) {
     for (const w of s.produce) {
-      const i = fresh(w.word, `coming up in ${s.title}`);
+      const i = fresh(w.word, w.reading, `coming up in ${s.title}`);
       if (i) add(i);
     }
   }
@@ -411,11 +411,11 @@ async function workshopPlan(db: D1Database, today: string, reason: string, repea
     for (const [word, e] of Object.entries(VOCAB)) {
       if (words.length >= WORKSHOP_SIZE) break;
       if (e[5] !== 1) continue;
-      const i = fresh(word, "useful verb/adjective");
+      const i = fresh(word, e[1], "useful verb/adjective");
       if (i) add(i);
     }
   }
   if (words.length < 3) return null;
-  const forms = await pickForms(db, today, words.map((w) => w.word), 2);
+  const forms = await pickForms(db, today, words, 2);
   return { kind: "workshop", sceneId: WORKSHOP, tier: 2, twist: -1, warmup: [], cameos: [], forms, words, reason };
 }

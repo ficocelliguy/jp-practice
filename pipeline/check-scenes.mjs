@@ -2,7 +2,7 @@
 //
 //   node pipeline/check-scenes.mjs
 //
-// Checks: required fields, unique ids, pattern ids exist, every produce word is in curriculum/vocab/core.json
+// Checks: required fields, unique ids, pattern ids exist, every produce word ('word' or 'word|reading') is in curriculum/vocab/core.json
 // (run build-vocab.mjs first), ≥2 verbs and ≥1 adjective in produce, ≥1 ladder pattern, reviews_from ids exist.
 // Prints a summary table and exits non-zero on errors.
 
@@ -41,9 +41,13 @@ for (const s of scenes) {
   if (!(s.patterns ?? []).some((p) => patternById.get(p)?.rung)) warnings.push(`${where}: no ladder pattern`);
 
   const words = (s.produce ?? []).map((w) => {
-    const hit = byWord.get(w);
+    const [word, reading] = w.split("|");
+    const hits = byWord.get(word) ?? [];
+    const hit = reading ? hits.find((h) => h.reading === reading) : hits[0];
     if (!hit) (missingWords.get(w) ?? missingWords.set(w, []).get(w)).push(s.id);
-    return hit?.[0];
+    else if (!reading && hits.length > 1)
+      warnings.push(`${where}: ${word} has ${hits.length} readings (${hits.map((h) => h.reading).join(", ")}); build-scenes picks by pri, write ${word}|<reading> to choose`);
+    return hit;
   });
   const found = words.filter(Boolean);
   if (found.filter(isVerb).length < 2) warnings.push(`${where}: fewer than 2 verbs in produce`);

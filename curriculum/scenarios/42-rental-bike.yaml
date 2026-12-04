@@ -12,7 +12,7 @@ goal_en: Rent a bike for the day, ask when to return it and where to park, and g
 
 patterns: [te-mo-ii-desu-ka, time-ni, ni-ikitai, mae-ni, te-kudasai]
 
-produce: [自転車, 借りる, 返す, 止める, 鍵, 一日, 便利]
+produce: [自転車, 借りる, 返す, 止める, 鍵, 一日|いちにち, 便利]
 
 recognize:
   - 一日千円です

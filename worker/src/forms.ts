@@ -3,10 +3,21 @@
 // Item ids: 'f:<word id>#<form>', e.g. 'f:食べる|たべる#te'.
 
 import vocabIndex from "../../curriculum/vocab-index.json";
+import vocabHomographs from "../../curriculum/vocab-homographs.json";
 
 /** [id, reading, gloss, hook, class ("v1" | "v5" | "vk" | "vs" | "i" | "na" | ""), pri, jlpt, English loan (0-2), origin "lang|word|flags"] */
 export type IndexEntry = [string, string, string, string, string, number, number, number, string];
 export const VOCAB = vocabIndex as unknown as Record<string, IndexEntry>;
+const HOMOGRAPHS = vocabHomographs as unknown as Record<string, IndexEntry>;
+
+/** A dictionary word's entry; the reading picks between homographs (辛い: からい spicy, つらい painful). */
+export const entryOf = (word: string, reading = ""): IndexEntry | undefined => HOMOGRAPHS[`${word}|${reading}`] ?? VOCAB[word];
+
+/** Every dictionary entry as [word, entry], homographs' other readings included. */
+export const ALL_ENTRIES: [string, IndexEntry][] = [
+  ...Object.entries(VOCAB),
+  ...Object.values(HOMOGRAPHS).map((e): [string, IndexEntry] => [e[0].split("|")[0], e]),
+];
 
 export const VERB_FORMS = ["masu", "masen", "mashita", "te", "nai", "ta", "tai"] as const;
 export const ADJ_FORMS = ["neg", "past", "te"] as const;
@@ -37,15 +48,16 @@ export function formsFor(cls: string): FormKey[] {
 
 export const formId = (wordId: string, form: FormKey) => `f:${wordId}#${form}`;
 
-/** 'f:食べる|たべる#te' → {wordId, word, form}. */
-export function parseFormId(id: string): { wordId: string; word: string; form: FormKey } | null {
+/** 'f:食べる|たべる#te' → {wordId, word, reading, form}. */
+export function parseFormId(id: string): { wordId: string; word: string; reading: string; form: FormKey } | null {
   const m = /^f:(.+)#(\w+)$/.exec(id);
   if (!m || !ALL_FORMS.includes(m[2] as FormKey)) return null;
-  return { wordId: m[1], word: m[1].split("|")[0], form: m[2] as FormKey };
+  const [word, reading = ""] = m[1].split("|");
+  return { wordId: m[1], word, reading, form: m[2] as FormKey };
 }
 
-/** Conjugation class of a dictionary word, by surface form. */
-export const classOf = (word: string) => VOCAB[word]?.[4] ?? "";
+/** Conjugation class of a dictionary word. */
+export const classOf = (word: string, reading = "") => entryOf(word, reading)?.[4] ?? "";
 
 export function formLabel(word: string, form: FormKey): string {
   const cls = classOf(word);
@@ -136,8 +148,8 @@ export interface FormTarget {
   form: FormKey;
 }
 
-export function formTarget(word: string, form: FormKey): FormTarget | null {
-  const e = VOCAB[word];
+export function formTarget(word: string, form: FormKey, reading = ""): FormTarget | null {
+  const e = entryOf(word, reading);
   if (!e || !formsFor(e[4]).includes(form)) return null;
   return { id: formId(e[0], form), word, reading: e[1], form };
 }
@@ -147,7 +159,7 @@ export function formTarget(word: string, form: FormKey): FormTarget | null {
  * tracked yet for the given verbs/adjectives (the session's own words), one per word, so a weak family
  * comes back even when the dictionary word is solid.
  */
-export async function pickForms(db: D1Database, today: string, words: string[], n = 3): Promise<FormTarget[]> {
+export async function pickForms(db: D1Database, today: string, words: { word: string; reading: string }[], n = 3): Promise<FormTarget[]> {
   const out: FormTarget[] = [];
   const due = (
     await db
@@ -158,15 +170,18 @@ export async function pickForms(db: D1Database, today: string, words: string[], 
   const usedWords = new Set<string>();
   for (const r of due) {
     const f = parseFormId(r.id);
-    const t = f && formTarget(f.word, f.form);
+    const t = f && formTarget(f.word, f.form, f.reading);
     if (!t || usedWords.has(t.word)) continue;
     out.push(t);
     usedWords.add(t.word);
     if (out.length >= Math.min(2, n)) break; // leave room for one new form
   }
-  const candidates = words.filter((w) => formsFor(classOf(w)).length && !usedWords.has(w));
+  const candidates = words.flatMap(({ word, reading }) => {
+    const e = entryOf(word, reading);
+    return e && formsFor(e[4]).length && !usedWords.has(word) ? [{ word, e }] : [];
+  });
   if (out.length < n && candidates.length) {
-    const ids = candidates.flatMap((w) => formsFor(classOf(w)).map((f) => formId(VOCAB[w][0], f)));
+    const ids = candidates.flatMap(({ e }) => formsFor(e[4]).map((f) => formId(e[0], f)));
     const tracked = new Set<string>();
     for (let i = 0; i < ids.length; i += 90) {
       const chunk = ids.slice(i, i + 90);
@@ -178,13 +193,13 @@ export async function pickForms(db: D1Database, today: string, words: string[], 
     }
     // Rotate through the families so not every session asks for て.
     const offset = Number(today.replace(/-/g, "")) % 7;
-    for (const w of candidates) {
+    for (const { word, e } of candidates) {
       if (out.length >= n) break;
-      const families = formsFor(classOf(w)).filter((f) => f !== "masu"); // ます comes up on its own
-      const fresh = families.filter((f) => !tracked.has(formId(VOCAB[w][0], f)));
+      const families = formsFor(e[4]).filter((f) => f !== "masu"); // ます comes up on its own
+      const fresh = families.filter((f) => !tracked.has(formId(e[0], f)));
       if (!fresh.length) continue;
-      const t = formTarget(w, fresh[(offset + out.length) % fresh.length]);
-      if (t) out.push(t), usedWords.add(w);
+      const t = formTarget(word, fresh[(offset + out.length) % fresh.length], e[1]);
+      if (t) out.push(t), usedWords.add(word);
     }
   }
   return out.slice(0, n);

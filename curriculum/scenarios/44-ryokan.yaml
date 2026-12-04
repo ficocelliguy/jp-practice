@@ -12,7 +12,7 @@ goal_en: Choose your dinner and breakfast times, learn when the baths are open a
 
 patterns: [time-ni, te-mo-ii-desu-ka, mae-ni, te-kara, te-kudasai]
 
-produce: [温泉, 晩ご飯, 入る, 着る, 布団, 〜時, 気持ちいい]
+produce: [温泉, 晩ご飯, 入る, 着る, 布団, 〜時|じ, 気持ちいい]
 
 recognize:
   - お夕食は六時と七時半、どちらになさいますか
