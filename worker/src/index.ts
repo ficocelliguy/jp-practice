@@ -5,7 +5,6 @@ import workshopPrompt from "../../prompts/workshop.md";
 import { SCENES, isDay, lessonBlock, parsePlan, pickLesson } from "./lesson";
 import { handleSessionEnd } from "./review";
 import {
-  QUICKCHECK_RUNS,
   handleExport,
   handleHook,
   handleImport,
@@ -220,7 +219,7 @@ async function handlePlan(req: Request, env: Env): Promise<Response> {
     runs: byId.get(s.id)?.runs ?? 0,
   }));
   const qc = await quickcheckStatus(env.DB);
-  return json({ plan, scenes, quickcheck: { ...qc, maxRuns: QUICKCHECK_RUNS } });
+  return json({ plan, scenes, quickcheck: qc });
 }
 
 // ---------- app feedback ----------

@@ -4,7 +4,7 @@
 //   - corrected on it (the fix changed or supplied that word) → down
 //   - asked what it means or how to say it → down
 //   - heard it (partner/teacher line) and answered sensibly → a little up; answered off-base or didn't follow → down
-// plus the grader's per-session outcome for target words, and quiz/quick-check answers. Below HARD_BELOW a word
+// plus the grader's per-session outcome for target words, quiz answers, and warm-up answers (said and listening). Below HARD_BELOW a word
 // counts as hard (shorter review intervals, picked for workshops and the end-of-lesson quiz).
 
 export const FAMILIARITY_NEW = 40;

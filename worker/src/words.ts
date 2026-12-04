@@ -173,10 +173,25 @@ async function resolveItem(db: D1Database, id: string, word: string, reading: st
 }
 
 // ---------- quick-check warm-up (CURRICULUM.md §5a) ----------
-const QUICKCHECK_SIZE = 12;
+const QUICKCHECK_SIZE = 15;
 /** Of those, how many are listening checks: you hear a word you already have and say what it means. */
 const QUICKCHECK_LISTEN = 4;
-export const QUICKCHECK_RUNS = 20; // about the first four weeks (12 words each)
+/**
+ * Rusty checks: words you missed in an earlier warm-up, played in Japanese for you to give the meaning. Known when
+ * heard → rusty (Duolingo taught it, it faded); missed again → new. Up to this many a run, oldest first; while any
+ * are waiting, plain listening checks drop to QUICKCHECK_LISTEN_MIN so the backlog drains.
+ */
+const QUICKCHECK_RECALL = 5;
+const QUICKCHECK_LISTEN_MIN = 2;
+/**
+ * The warm-up keeps running while it still finds words you have: it stops once fewer than QUICKCHECK_MIN_HIT of
+ * the last QUICKCHECK_WINDOW English → Japanese answers were known, shaky or rusty (the edge of what Duolingo
+ * left you with). Words further down the list are introduced in lessons instead.
+ */
+const QUICKCHECK_WINDOW = 30;
+const QUICKCHECK_MIN_HIT = 0.4;
+/** A missed word you knew when you heard it later: back tomorrow, a little below a new word's familiarity. */
+const RUSTY_FAMILIARITY = 45;
 
 /** Short spoken English prompt from a dictionary gloss: "to come (spatially or temporally); to approach" → "to come". */
 function promptFor(gloss: string, cls: string): string {
@@ -199,9 +214,21 @@ async function quickcheckPool(db: D1Database) {
     .sort((a, b) => (b.e[6] || 0) - (a.e[6] || 0) || a.order - b.order);
 }
 
-export async function quickcheckStatus(db: D1Database): Promise<{ runs: number; remaining: number }> {
-  const runs = (await db.prepare("SELECT COUNT(DISTINCT checked) AS n FROM quickcheck").first<{ n: number }>())?.n ?? 0;
-  return { runs, remaining: (await quickcheckPool(db)).length };
+export async function quickcheckStatus(
+  db: D1Database,
+): Promise<{ runs: number; remaining: number; checked: number; hitRate: number | null; active: boolean }> {
+  const [runs, checked, recent] = await Promise.all([
+    db.prepare("SELECT COUNT(DISTINCT checked) AS n FROM quickcheck").first<{ n: number }>(),
+    db.prepare("SELECT COUNT(*) AS n FROM quickcheck").first<{ n: number }>(),
+    // rowid order = answer order (a word is asked once; a rusty check UPDATEs its row, keeping the rowid)
+    db.prepare("SELECT result FROM quickcheck ORDER BY rowid DESC LIMIT ?1").bind(QUICKCHECK_WINDOW).all<{ result: string }>(),
+  ]);
+  const remaining = (await quickcheckPool(db)).length;
+  const r = recent.results;
+  // A miss still waiting for its rusty check counts as a miss until then.
+  const hitRate = r.length ? r.filter((x) => x.result === "instant" || x.result === "hesitant" || x.result === "rusty").length / r.length : null;
+  const active = remaining > 0 && (r.length < QUICKCHECK_WINDOW || (hitRate ?? 1) >= QUICKCHECK_MIN_HIT);
+  return { runs: runs?.n ?? 0, remaining, checked: checked?.n ?? 0, hitRate, active };
 }
 
 /**
@@ -227,27 +254,56 @@ async function listenWords(db: D1Database, n: number) {
   });
 }
 
-/** POST: the next words to check: English → Japanese from the pool, with listening checks spread through. */
+/** Earlier warm-up misses still waiting for their rusty check, oldest first. */
+async function recallWords(db: D1Database, n: number) {
+  const rows = (
+    await db
+      .prepare("SELECT word_id FROM quickcheck WHERE result = 'miss' AND word_id NOT IN (SELECT id FROM items) ORDER BY rowid LIMIT ?1")
+      .bind(n)
+      .all<{ word_id: string }>()
+  ).results;
+  const byId = new Map(Object.entries(VOCAB).map(([word, e]) => [e[0], { word, e }]));
+  return rows.flatMap(({ word_id }) => {
+    const hit = byId.get(word_id);
+    if (!hit) return [];
+    const { word, e } = hit;
+    return [{ id: e[0], word, reading: e[1], prompt: promptFor(e[2], e[4]), gloss: e[2], dir: "recall" as const }];
+  });
+}
+
+/**
+ * POST: the next words to check: English → Japanese from the pool, with rusty checks (earlier misses) and
+ * listening checks spread through.
+ */
 export async function handleQuickcheck(env: Env): Promise<Response> {
   const pool = await quickcheckPool(env.DB);
-  const listen = await listenWords(env.DB, QUICKCHECK_LISTEN);
+  const recall = await recallWords(env.DB, QUICKCHECK_RECALL);
+  const listen = [
+    ...recall,
+    ...(await listenWords(env.DB, recall.length ? QUICKCHECK_LISTEN_MIN : QUICKCHECK_LISTEN)),
+  ];
   const produce = pool
     .slice(0, QUICKCHECK_SIZE - listen.length)
-    .map(({ word, e }) => ({ id: e[0], word, reading: e[1], prompt: promptFor(e[2], e[4]), dir: "produce" as const }));
-  // Every third word is a listening one (2nd, 5th, 8th, …), any left over go at the end.
+    .map(({ word, e }) => ({ id: e[0], word, reading: e[1], prompt: promptFor(e[2], e[4]), gloss: e[2], dir: "produce" as const }));
+  // Produce and listening words alternate while both last (rusty checks first); any left over go at the end.
   const words: (typeof produce[number] | typeof listen[number])[] = [];
   for (const w of produce) {
     words.push(w);
-    if (words.length % 3 === 1 && listen.length) words.push(listen.shift()!);
+    if (listen.length) words.push(listen.shift()!);
   }
   words.push(...listen);
   return json({ words, ...(await quickcheckStatus(env.DB)) });
 }
 
+/** A listening-check answer as a grader outcome (familiarity.ts OUTCOME_DELTA): +8 / +3 / −12. */
+const LISTEN_OUTCOME = { instant: "understood", hesitant: "helped", miss: "misunderstood" } as const;
+
 /**
- * POST {today, results: [{id, result: "instant" | "hesitant" | "miss"}]}. Instant → box 5 (back in two weeks,
- * just to confirm); hesitant → box 3; miss → stays new, introduced normally. All are remembered so they
- * aren't asked again.
+ * POST {today, results: [{id, result: "instant" | "hesitant" | "miss", dir?}]}. Produce: instant → box 5 (back
+ * in two weeks, just to confirm); hesitant → box 3; miss → stays new, introduced normally. All are remembered so
+ * they aren't asked again. Recall (dir "recall", an earlier miss you now hear in Japanese): understood → rusty,
+ * tracked at RUSTY_FAMILIARITY and due tomorrow; missed → new, introduced normally. Listen (dir "listen", a
+ * word you already have): moves its familiarity.
  */
 export async function handleQuickcheckResult(req: Request, env: Env): Promise<Response> {
   const b = await body<{ today?: unknown; results?: unknown }>(req);
@@ -256,23 +312,57 @@ export async function handleQuickcheckResult(req: Request, env: Env): Promise<Re
   const byId = new Map(Object.entries(VOCAB).map(([word, e]) => [e[0], { word, e }]));
   const now = new Date().toISOString();
   const stmts: D1PreparedStatement[] = [];
+  const moves: { id: string; result: string; famFrom: number; famTo: number }[] = [];
   let saved = 0;
   for (const r of b.results.slice(0, 60) as { id?: unknown; result?: unknown; dir?: unknown }[]) {
     const result = r?.result;
     if (r?.dir === "listen") {
-      // Listening checks are logged only: hearing a word doesn't change how well you can say it.
-      if (typeof r.id !== "string" || (result !== "instant" && result !== "hesitant" && result !== "miss")) continue;
+      // Listening checks move familiarity on the recognition scale (understood / misunderstood), not the
+      // production one: knowing a word when you hear it is weaker evidence than saying it. Box and due stay.
+      if (typeof r.id !== "string" || !(typeof result === "string" && result in LISTEN_OUTCOME)) continue;
+      const row = await env.DB.prepare("SELECT id, box, familiarity FROM items WHERE id = ?1")
+        .bind(r.id)
+        .first<{ id: string; box: number; familiarity: number }>();
+      if (!row) continue;
       saved++;
+      const fam = nextFamiliarity(row.familiarity, LISTEN_OUTCOME[result as keyof typeof LISTEN_OUTCOME], NO_USAGE);
       stmts.push(
+        env.DB.prepare("UPDATE items SET familiarity = ?2, hard = ?3, last_seen = ?4, last_outcome = ?5 WHERE id = ?1").bind(
+          row.id,
+          fam,
+          isHard(fam) ? 1 : 0,
+          day,
+          `listen_${result}`,
+        ),
         env.DB.prepare(
-          `INSERT INTO item_events (item_id, session_id, event, box_before, box_after, created)
-           SELECT id, ?2, ?3, box, box, ?4 FROM items WHERE id = ?1`,
-        ).bind(r.id, `quickcheck:${day}`, `listen_${result}`, now),
+          `INSERT INTO item_events (item_id, session_id, event, box_before, box_after, created, familiarity_before, familiarity_after)
+           VALUES (?1, ?2, ?3, ?4, ?4, ?5, ?6, ?7)`,
+        ).bind(row.id, `quickcheck:${day}`, `listen_${result}`, row.box, now, row.familiarity, fam),
       );
+      moves.push({ id: row.id, result, famFrom: row.familiarity, famTo: fam });
       continue;
     }
     const hit = typeof r?.id === "string" ? byId.get(r.id) : undefined;
     if (!hit || (result !== "instant" && result !== "hesitant" && result !== "miss")) continue;
+    if (r?.dir === "recall") {
+      saved++;
+      // UPDATE, not REPLACE: the row keeps its place (rowid) in the hit-rate window.
+      if (result === "miss") {
+        stmts.push(env.DB.prepare("UPDATE quickcheck SET result = 'new' WHERE word_id = ?1").bind(hit.e[0]));
+        continue;
+      }
+      stmts.push(
+        env.DB.prepare("UPDATE quickcheck SET result = 'rusty' WHERE word_id = ?1").bind(hit.e[0]),
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO items (id, kind, text, reading, gloss, box, due, last_seen, hook, hook_source, seen, familiarity, quiz_wrong)
+           VALUES (?1, 'produce', ?2, ?3, ?4, 1, ?5, ?6, ?7, ?8, 1, ?9, 1)`,
+        ).bind(hit.e[0], hit.word, hit.e[1], hit.e[2].split(";")[0], addDays(day, 1), day, hit.e[3], hit.e[3] ? "starter" : "", RUSTY_FAMILIARITY),
+        env.DB.prepare(
+          "INSERT INTO item_events (item_id, session_id, event, box_before, box_after, created, familiarity_after) VALUES (?1, ?2, 'quickcheck_rusty', NULL, 1, ?3, ?4)",
+        ).bind(hit.e[0], `quickcheck:${day}`, now, RUSTY_FAMILIARITY),
+      );
+      continue;
+    }
     saved++;
     stmts.push(env.DB.prepare("INSERT OR REPLACE INTO quickcheck (word_id, result, checked) VALUES (?1, ?2, ?3)").bind(hit.e[0], result, day));
     if (result === "miss") continue;
@@ -289,7 +379,7 @@ export async function handleQuickcheckResult(req: Request, env: Env): Promise<Re
     );
   }
   if (stmts.length) await env.DB.batch(stmts);
-  return json({ saved, ...(await quickcheckStatus(env.DB)) });
+  return json({ saved, moves, ...(await quickcheckStatus(env.DB)) });
 }
 
 // ---------- end-of-lesson quiz ----------

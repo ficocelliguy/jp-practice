@@ -12,8 +12,11 @@ export interface QcWord {
   word: string;
   reading: string;
   prompt: string; // short English, e.g. "to go"
-  /** "listen": you hear the Japanese and say what it means in English. Default: English → you say the Japanese. */
-  dir?: "produce" | "listen";
+  /**
+   * "listen": you hear the Japanese and say what it means in English. "recall": the same, for a word you missed
+   * in an earlier warm-up (understood → rusty, missed → new). Default: English → you say the Japanese.
+   */
+  dir?: "produce" | "listen" | "recall";
   /** listen: every dictionary sense ("delicious; tasty"), any of which counts. */
   gloss?: string;
 }
@@ -24,10 +27,21 @@ export const INSTANT_MS = 3000;
 /** No answer this long after the prompt = miss. */
 export const ANSWER_TIMEOUT_MS = 7000;
 
-export const fetchQuickcheck = (passcode: string) =>
-  post<{ words: QcWord[]; runs: number; remaining: number }>("/api/quickcheck", passcode, {});
+export interface QcStatus {
+  runs: number;
+  remaining: number;
+  /** words checked so far, all runs */
+  checked: number;
+  /** share of recent English → Japanese answers you had (known, shaky or rusty) */
+  hitRate: number | null;
+  /** still finding words you have */
+  active: boolean;
+}
+/** Heard in Japanese, answered in English. */
+export const byEar = (w: QcWord) => w.dir === "listen" || w.dir === "recall";
+export const fetchQuickcheck = (passcode: string) => post<{ words: QcWord[] } & QcStatus>("/api/quickcheck", passcode, {});
 export const sendQuickcheck = (passcode: string, results: { id: string; result: QcResult }[]) =>
-  post<{ saved: number; runs: number; remaining: number }>("/api/quickcheck/result", passcode, { today: localDay(), results });
+  post<QcStatus & { saved: number; moves?: { id: string; famFrom: number; famTo: number }[] }>("/api/quickcheck/result", passcode, { today: localDay(), results });
 export const judgeMeaning = (passcode: string, w: QcWord, answer: string) =>
   post<{ ok: boolean }>("/api/judge", passcode, { word: w.word, reading: w.reading, gloss: w.gloss ?? w.prompt, answer });
 export const fetchQuiz = (passcode: string, sessionId?: string) =>
@@ -94,7 +108,7 @@ export const SKIP_ALL = /^(skip|skipit|skipthis|skipall|スキップ|すきっ�
 
 export class QuickCheck {
   private i = -1;
-  readonly results: { id: string; result: QcResult; dir?: "produce" | "listen" }[] = [];
+  readonly results: { id: string; result: QcResult; dir?: QcWord["dir"] }[] = [];
 
   constructor(
     readonly words: QcWord[],
@@ -119,14 +133,16 @@ export class QuickCheck {
   }
   record(result: QcResult) {
     const w = this.current;
-    if (w && !this.results.some((r) => r.id === w.id)) this.results.push({ id: w.id, result, dir: w.dir });
+    if (w && !this.results.some((r) => r.id === w.id && r.dir === w.dir)) this.results.push({ id: w.id, result, dir: w.dir });
   }
   summary(): string {
-    const said = this.results.filter((x) => x.dir !== "listen");
+    const said = this.results.filter((x) => !x.dir || x.dir === "produce");
     const heard = this.results.filter((x) => x.dir === "listen");
+    const recall = this.results.filter((x) => x.dir === "recall");
     const n = (rs: typeof said, r: QcResult) => rs.filter((x) => x.result === r).length;
     if (this.mode === "quiz") return `Quiz: ${n(said, "instant")} right away, ${n(said, "hesitant")} after a moment, ${n(said, "miss")} missed.`;
     const listening = heard.length ? ` Listening: ${n(heard, "instant") + n(heard, "hesitant")} of ${heard.length} understood.` : "";
-    return `Quick check: ${n(said, "instant")} known, ${n(said, "hesitant")} shaky, ${n(said, "miss")} new.${listening}`;
+    const rusty = recall.length ? ` Earlier misses: ${recall.length - n(recall, "miss")} of ${recall.length} rusty, the rest new.` : "";
+    return `Quick check: ${n(said, "instant")} known, ${n(said, "hesitant")} shaky, ${n(said, "miss")} missed (checked by ear next time).${listening}${rusty}`;
   }
 }

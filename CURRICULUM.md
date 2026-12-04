@@ -488,12 +488,18 @@ take about 5 months and everything takes about a year. Pri 1–2 words are *prod
 ### Words you already know
 
 Teaching a couple hundred known words would waste sessions, so known words get filtered out early:
-- **Quick-check warm-up (first ~4 weeks):** 1–2 minutes at the start of each session. The teacher says an
-  English word, you say the Japanese, rapid-fire, about 12 words a session in priority order.
+- **Quick-check warm-up (until it stops finding words):** 1–2 minutes at the start of each session. The
+  teacher says an English word, you say the Japanese, rapid-fire, 15 words a run in priority order, with
+  listening checks mixed in (you hear Japanese, give the meaning in English).
   - Instant and correct → box 5 (back in two weeks, just to confirm).
   - Hesitant, or right after a hint → box 3.
-  - Miss → stays new, introduced normally.
-  Twenty sessions cover the ~240 most likely known words.
+  - Miss → you hear the answer. At a *later* warm-up it comes back as a rusty check: you hear the Japanese and
+    give the meaning. Understood → *rusty* (Duolingo taught it, it faded): tracked at familiarity 45, due
+    tomorrow. Missed again → new, introduced normally. Up to 5 rusty checks a run, oldest first.
+  - Listening checks on words you already track (4 a run, 2 while rusty checks are waiting) move their
+    familiarity.
+  Duolingo reports ~1,500 words "worked on", so there's no fixed run count: the warm-up keeps going while at
+  least 40% of the last 30 answers were known, shaky or rusty, and stops at the edge of what you have.
 - **Placement scenes** (§7a) catch the rest: any target used confidently on first sight skips ahead.
 - **Manual:** the My words screen (§5) lets you mark whole groups as known ("I know all the days of the week").
 - Known words still get occasional cameos, so a wrong "known" mark gets caught and fixed by the normal

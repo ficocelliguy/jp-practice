@@ -27,11 +27,8 @@ export interface LessonPlan {
   reason: string;
 }
 export const WORKSHOP = "workshop";
-export interface QuickcheckStatus {
-  runs: number;
-  remaining: number;
-  maxRuns: number;
-}
+import type { QcStatus } from "./quickcheck";
+export type QuickcheckStatus = QcStatus;
 export interface SceneInfo {
   id: string;
   type: string;

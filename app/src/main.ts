@@ -24,6 +24,7 @@ import {
   DONT_KNOW,
   INSTANT_MS,
   QuickCheck,
+  byEar,
   SKIP_ALL,
   fetchQuickcheck,
   fetchQuiz,
@@ -848,13 +849,13 @@ async function endLesson() {
 let drill: QuickCheck | null = null;
 
 function quickcheckDue(): boolean {
-  return settings.quickCheck && !!quickcheck && quickcheck.remaining > 0 && quickcheck.runs < quickcheck.maxRuns;
+  return settings.quickCheck && !!quickcheck?.active;
 }
 
 function showQuickcheckStatus() {
   lessonCard.setQuickcheck(
     quickcheckDue()
-      ? `Quick check first (run ${quickcheck!.runs + 1} of ${quickcheck!.maxRuns}): English word → say it in Japanese. Say "skip" to go to the lesson.`
+      ? `Quick check first (${quickcheck!.checked} words checked so far${quickcheck!.hitRate == null ? "" : `, ${Math.round(quickcheck!.hitRate * 100)}% of recent ones known`}; it stops once that drops under 40%): English word → say it in Japanese. Say "skip" to go to the lesson.`
       : "",
   );
 }
@@ -873,7 +874,7 @@ async function startDrill(p: LessonPlan) {
   drill = new QuickCheck(words);
   warmedUp = true;
   drill.next();
-  const listening = words.some((w) => w.dir === "listen") ? " When I say a word in Japanese, tell me what it means in English." : "";
+  const listening = words.some(byEar) ? " When I say a word in Japanese, tell me what it means in English." : "";
   drillAsk([{ tag: "TE", text: `Quick check. I say a word in English, you say it in Japanese.${listening} Say skip to go to the lesson.` }]);
 }
 
@@ -881,8 +882,8 @@ async function startDrill(p: LessonPlan) {
 function drillAsk(before: { tag: Tag; text: string }[] = []) {
   const w = drill?.current;
   if (!w) return finishDrill();
-  const listenCheck = w.dir === "listen";
-  // Listening: you hear the word in Japanese (shown only after you answer) and reply in English.
+  const listenCheck = byEar(w);
+  // Listening (and rusty checks): you hear the word in Japanese (shown only after you answer) and reply in English.
   lastReply = [...before, listenCheck ? { tag: "T", text: w.word } : { tag: "TE", text: w.prompt }];
   for (const l of before) addLine(l.tag, l.text);
   if (listenCheck) addLine("note", "🎧 What does this mean? Answer in English.");
@@ -898,7 +899,7 @@ function drillAnswer(heard: string) {
   const d = drill!;
   const w = d.current!;
   const t = squash(heard);
-  if (heard) addLine(w.dir === "listen" ? "you-en" : "you", heard);
+  if (heard) addLine(byEar(w) ? "you-en" : "you", heard);
   if (SKIP_ALL.test(t)) return finishDrill();
   if (STOP_RE.test(t)) return stopResumable();
   if (isEndRequest(heard)) return stop("おつかれさまでした！");
@@ -909,7 +910,7 @@ function drillAnswer(heard: string) {
   if (FEEDBACK_RE.test(t)) return startFeedback();
   if (/^(もう一度|もういちど|もう一回|もういっかい|again|repeat|sayagain)$/.test(t)) return drillAsk();
   const quick = firstSpeechAt > 0 && firstSpeechAt - listenStartedAt < INSTANT_MS && !FILLER_START.test(heard);
-  if (w.dir === "listen") {
+  if (byEar(w)) {
     const answered = Boolean(heard) && !DONT_KNOW.test(t);
     if (!answered || matchesMeaning(heard, w)) return drillScore(answered ? (quick ? "instant" : "hesitant") : "miss");
     // Not a dictionary match: ask Claude whether it's a synonym or the right idea.
@@ -932,7 +933,7 @@ function drillScore(result: "instant" | "hesitant" | "miss") {
   d.record(result);
   // Warm-up: a right answer goes straight to the next word. The quiz still confirms with a quick はい.
   const silentIfRight = d.mode !== "quiz" && result !== "miss";
-  if (w.dir === "listen") {
+  if (byEar(w)) {
     // The word and its meaning always appear in the transcript; a miss also hears the meaning spoken.
     note(`${w.word}（${w.reading}）: ${w.prompt}`);
     if (silentIfRight) return drillNext([]);
@@ -992,7 +993,10 @@ function saveDrill() {
   }
   sendQuickcheck(settings.passcode, d.results)
     .then((r) => {
-      if (quickcheck) quickcheck = { ...quickcheck, runs: r.runs, remaining: r.remaining };
+      const byId = new Map(d.words.map((w) => [w.id, w.word]));
+      const line = (r.moves ?? []).map((m) => `${byId.get(m.id) ?? m.id} ${m.famFrom}→${m.famTo}`).join("、");
+      if (line) note(`Listening familiarity: ${line}`);
+      quickcheck = { runs: r.runs, remaining: r.remaining, checked: r.checked, hitRate: r.hitRate, active: r.active };
       showQuickcheckStatus();
     })
     .catch((e: Error) => note(`Couldn't save the quick check (${e.message}).`));
