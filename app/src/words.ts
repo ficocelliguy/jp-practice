@@ -2,7 +2,7 @@
 // confident), with how each word has gone in conversation (uses, corrections, questions, understood/missed when
 // heard, quiz answers), last-seen and the last slip. Mark a word hard or known, and write your own memory hook.
 
-import { formName, localDay, post } from "./lesson";
+import { localDay, post } from "./lesson";
 
 export interface WordInfo {
   id: string;
@@ -106,8 +106,9 @@ export class WordsDialog {
   }
 
   private render() {
-    const words = this.words.filter((w) => w.kind !== "form");
-    const forms = this.words.filter((w) => w.kind === "form");
+    // An irregular form (来て, its wordId set) is listed as a word; endings (〜て) under Endings.
+    const words = this.words.filter((w) => w.kind !== "form" || w.wordId);
+    const forms = this.words.filter((w) => w.kind === "form" && !w.wordId);
     const counts = { struggling: 0, learning: 0, confident: 0 };
     for (const w of words) counts[groupOf(w)]++;
     for (const b of this.dialog.querySelectorAll<HTMLButtonElement>("[data-filter]")) {
@@ -120,8 +121,6 @@ export class WordsDialog {
 
     const q = this.search.value.trim().toLowerCase();
     const hit = (w: WordInfo) => !q || [w.text, w.reading, w.gloss, w.hook].some((s) => s?.toLowerCase().includes(q));
-    const formsOf = new Map<string, WordInfo[]>();
-    for (const f of forms) if (f.wordId) (formsOf.get(f.wordId) ?? formsOf.set(f.wordId, []).get(f.wordId)!).push(f);
 
     let shown: WordInfo[];
     if (this.filter === "forms") shown = forms.filter(hit).sort((a, b) => a.familiarity - b.familiarity || a.text.localeCompare(b.text));
@@ -133,21 +132,21 @@ export class WordsDialog {
           : (b.last_seen ?? "").localeCompare(a.last_seen ?? ""),
       );
     }
-    this.list.replaceChildren(...shown.slice(0, 300).map((w) => this.row(w, this.filter === "forms" ? [] : formsOf.get(w.id) ?? [])));
+    this.list.replaceChildren(...shown.slice(0, 300).map((w) => this.row(w)));
     if (shown.length > 300) this.list.append(el("p", "muted", `…and ${shown.length - 300} more. Search to narrow it down.`));
     if (!shown.length && this.words.length) this.list.append(el("p", "muted", "Nothing here."));
   }
 
-  private row(w: WordInfo, forms: WordInfo[]): HTMLElement {
+  private row(w: WordInfo): HTMLElement {
     const li = el("div", `word-row${w.hard ? " hard" : ""}`);
     const head = el("div", "word-head");
-    const word = el("span", "word-text ja", w.kind === "form" ? `${w.text}·${formName(w.form ?? "")}` : w.text);
+    const word = el("span", "word-text ja", w.text); // an ending's text is 〜て; an irregular form's is 来て
     word.lang = "ja";
     head.append(word);
     if (w.reading && w.reading !== w.text) head.append(Object.assign(el("span", "word-reading", w.reading), { lang: "ja" }));
     if (KIND_EN[w.kind]) head.append(el("span", "word-kind", KIND_EN[w.kind]));
     li.append(head);
-    li.append(el("div", "word-gloss", w.kind === "form" ? w.formLabel ?? w.gloss : w.gloss));
+    li.append(el("div", "word-gloss", w.kind === "form" && !w.wordId ? w.formLabel ?? w.gloss : w.gloss));
 
     const bar = el("div", "fam");
     const fill = el("div", `fam-fill${w.familiarity < 35 ? " weak" : w.familiarity >= 75 ? " strong" : ""}`);
@@ -167,13 +166,6 @@ export class WordsDialog {
     if (w.slip) meta.push(`last slip: ${SLIP_EN[slipEvent] ?? slipEvent} (${shortDay(w.slip.at)})`);
     li.append(el("div", "muted", meta.filter(Boolean).join(" · ")));
 
-    if (forms.length) {
-      const chips = el("div", "form-chips");
-      for (const f of forms.sort((a, b) => a.familiarity - b.familiarity)) {
-        chips.append(el("span", `form-chip${f.familiarity < 35 ? " weak" : f.familiarity >= 75 ? " strong" : ""}`, `${formName(f.form ?? "")} ${f.familiarity}`));
-      }
-      li.append(chips);
-    }
 
     const hook = el("div", "word-hook");
     const showHook = () => {

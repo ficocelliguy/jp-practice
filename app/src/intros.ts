@@ -6,7 +6,7 @@
 
 import type { LessonPlan, SceneInfo } from "./lesson";
 
-export type IntroKind = "scene" | "chat" | "free" | "real" | "workshop" | "warmup" | "quiz";
+export type IntroKind = "scene" | "chat" | "free" | "real" | "workshop" | "warmup" | "quiz" | "endings";
 
 const COMMANDS =
   "Voice commands: もう一度 (again), ゆっくり (slower), 説明して or \"break that down\" (explain the last line), \"English\" (ask in English), ちょっと待って (pause), 終わり (finish). Tap any word to look it up.";
@@ -64,6 +64,15 @@ export const INTROS: Record<IntroKind, { title: string; lines: string[] }> = {
       "🎧 lines are the other way round: you hear Japanese and say what it means in English.",
       "Don't know it? Say わかりません or just stay quiet; it moves on, and the word comes back later.",
       "Say \"skip\" to go straight to the lesson. You can turn the warm-up off in Settings.",
+    ],
+  },
+  endings: {
+    title: "First ending to practise",
+    lines: [
+      "This lesson also practises a verb or adjective ending (listed under Endings above), with a few of the lesson's words to try it on.",
+      "Nobody names it: the partner asks questions whose natural answer uses that ending. Try it with each listed word.",
+      "An ending is tracked once, whatever word it's on: 食べて and 買って both count for て. Irregular forms (して, 来て, 行って, よくない) are words of their own in your word list.",
+      "A longer ending also helps the shorter one inside it a little: 食べないといけない is practice of \"must\", and a small boost for ない.",
     ],
   },
   quiz: {

@@ -3,8 +3,8 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import reviewPrompt from "../../prompts/review.md";
-import { ALL_FORMS, classOf, entryOf, formLabel, formTarget, parseFormId, type FormKey } from "./forms";
-import { NO_USAGE, countUsage, isHard, nextFamiliarity, outcomeFromUsage, startFamiliarity, type Usage } from "./familiarity";
+import { ALL_FORMS, entryOf, formGloss, formItemId, formReading, formTable, formText, parseFormId, type FormKey } from "./forms";
+import { NO_USAGE, countUsage, isHard, normJa, nextFamiliarity, outcomeFromUsage, startFamiliarity, type Usage } from "./familiarity";
 import { PATTERNS, WORKSHOP, addDays, getScene, intervalDays, isDay, parsePlan, type LessonPlan } from "./lesson";
 
 const PRODUCE_OUTCOMES = [
@@ -119,6 +119,26 @@ function targetsFor(plan: LessonPlan): Target[] {
   return out;
 }
 
+/** A form item as a target: '〜て' for an ending, the word for an irregular one. */
+function formItemTarget(id: string): Target {
+  const f = parseFormId(id)!;
+  return { id, kind: "form", text: formText(id), reading: formReading(id), gloss: formGloss(id), hook: "", review: true };
+}
+
+/** Worst first: on a tie between outcomes, the worse one wins. */
+const SEVERITY: Outcome[] = ["failed_repeat", "corrected_significant", "asked", "corrected_simple", "avoided", "helped", "confident"];
+/**
+ * One grade for an ending from the grader's per-word ones: the most common, the worse on a tie (て right with
+ * three verbs and corrected on one is still confident; the slip is in the transcript counts). not_used only
+ * if it never came up at all.
+ */
+export function combineOutcomes(outcomes: Outcome[]): Outcome {
+  const used = outcomes.filter((o) => o !== "not_used");
+  if (!used.length) return outcomes[0] ?? "not_used";
+  const n = (o: Outcome) => used.filter((x) => x === o).length;
+  return [...new Set(used)].sort((a, b) => n(b) - n(a) || SEVERITY.indexOf(a) - SEVERITY.indexOf(b))[0];
+}
+
 // ---------- scheduling ----------
 interface ItemRow {
   id: string;
@@ -230,7 +250,7 @@ export async function handleSessionEnd(req: Request, env: { ANTHROPIC_API_KEY: s
           content: JSON.stringify({
             ...(context.length ? { earlier: lines(context) } : {}),
             ...(plan.kind === "workshop" ? { mode: "workshop" } : {}),
-            ...(plan.forms.length ? { form_targets: plan.forms.map(({ word, form }) => ({ word, form })) } : {}),
+            ...(plan.forms.length ? { form_targets: plan.forms.flatMap((f) => f.words.map(({ word }) => ({ word, form: f.form }))) } : {}),
             transcript,
             targets: targets.map(({ id, kind, text }) => ({ id, kind, text })),
           }),
@@ -322,15 +342,18 @@ export async function saveReview(
   }
   // Scene words that never came up still enter the review pool.
   for (const t of targets) if (t.kind === "produce" && !t.review && !graded.has(t.id)) graded.set(t.id, { target: t, outcome: "not_used" });
-  // Verb/adjective forms (CURRICULUM.md §5): only dictionary verbs/adjectives, only forms of their class.
-  // A listed form that never came up doesn't enter the pool (review: true), like a review word.
+  // Verb/adjective endings (CURRICULUM.md §5): only dictionary verbs/adjectives, only forms of their class.
+  // Each (word, form) the grader lists counts toward that ending's item (or the word's own, if irregular), so
+  // several words with て make one grade for て. A listed form that never came up doesn't enter the pool
+  // (review: true), like a review word.
+  const formGrades = new Map<string, Outcome[]>();
   for (const f of (review.forms ?? []).slice(0, 12)) {
-    const t = formTarget(f.word, f.form);
-    if (!t || graded.has(t.id)) continue;
-    graded.set(t.id, {
-      target: { id: t.id, kind: "form", text: t.word, reading: t.reading, gloss: formLabel(t.word, t.form), hook: "", review: true },
-      outcome: f.outcome,
-    });
+    const id = formItemId(f.word, f.form);
+    if (id) formGrades.set(id, [...(formGrades.get(id) ?? []), f.outcome]);
+  }
+  for (const [id, outcomes] of formGrades) {
+    if (graded.has(id)) continue;
+    graded.set(id, { target: formItemTarget(id), outcome: combineOutcomes(outcomes) });
   }
   // Words picked up along the way: dictionary words keep their dictionary id; others get 'w:<word>'.
   for (const w of (review.incidental ?? []).slice(0, 12)) {
@@ -345,7 +368,7 @@ export async function saveReview(
   // Words you already track that came up on their own count too: every use, correction and question is
   // read off the transcript (familiarity.ts), not only the targets the grader looked at.
   const tracked = (
-    await db.prepare("SELECT id, text, reading, gloss, hook, kind, familiarity FROM items WHERE kind IN ('produce', 'incidental')").all<{
+    await db.prepare("SELECT id, text, reading, gloss, hook, kind, familiarity FROM items WHERE kind IN ('produce', 'incidental', 'form')").all<{
       id: string;
       text: string;
       reading: string;
@@ -359,19 +382,34 @@ export async function saveReview(
   const wordList = [
     ...[...graded.values()]
       .filter((g) => g.target.kind === "produce" || g.target.kind === "form")
-      .map((g) => ({ id: g.target.id, word: g.target.text, reading: g.target.reading, form: parseFormId(g.target.id)?.form, cls: classOf(g.target.text, g.target.reading), fam: famOf.get(g.target.id) })),
-    ...tracked.filter((r) => !graded.has(r.id)).map((r) => ({ id: r.id, word: r.text, reading: r.reading, strict: true, fam: r.familiarity ?? undefined })),
+      .map((g) => ({ id: g.target.id, word: g.target.text, reading: g.target.reading, form: g.target.kind === "form", fam: famOf.get(g.target.id) })),
+    ...tracked
+      .filter((r) => !graded.has(r.id))
+      .map((r) => ({ id: r.id, word: r.text, reading: r.reading, strict: true, form: r.kind === "form", fam: r.familiarity ?? undefined })),
   ];
-  const usage = countUsage(s.history, wordList, review.corrections ?? [], review.offbase ?? []);
+  // Every ending on every dictionary word that may come up, so an ending counts whatever word it's on. Every
+  // ending in the transcript or the corrections is looked for, tracked or not: using one right moves its
+  // familiarity up, being corrected on it (the fix has it, your line didn't) moves it down, from the first time.
+  const said = [...s.history.map((t) => t.content), ...(review.corrections ?? []).map((c) => c.correct)].join(" ");
+  const table = formTable(normJa(said));
+  const listed = new Set(wordList.map((w) => w.id));
+  const endings = [...new Set(table.flatMap((e) => [e.id, ...e.also, ...e.implied]))].filter((id) => id && !listed.has(id));
+  wordList.push(...endings.map((id) => ({ id, word: formText(id), reading: "", form: true, fam: undefined })));
+  const usage = countUsage(s.history, wordList, review.corrections ?? [], review.offbase ?? [], table);
   let extra = 0;
   for (const r of tracked) {
     const u = usage.get(r.id);
     if (graded.has(r.id) || !u || extra >= 30) continue;
     extra++;
     graded.set(r.id, {
-      target: { id: r.id, kind: "produce", text: r.text, reading: r.reading, gloss: r.gloss, hook: r.hook, review: true },
+      target: r.kind === "form" ? formItemTarget(r.id) : { id: r.id, kind: "produce", text: r.text, reading: r.reading, gloss: r.gloss, hook: r.hook, review: true },
       outcome: null, // no grade: familiarity and box follow the counts alone
     });
+  }
+
+  for (const id of endings) {
+    const u = usage.get(id);
+    if (u && (u.uses || u.slips || u.asks || u.implied)) graded.set(id, { target: formItemTarget(id), outcome: null });
   }
 
   const ids = [...graded.keys()];

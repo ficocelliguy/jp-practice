@@ -9,11 +9,13 @@ export interface PlanItem {
   hook: string;
   why?: string;
 }
+/** An ending to practise ('f:te') with the words to use it on, or an irregular word's form ('f:来る|くる#te'). */
 export interface FormTarget {
   id: string;
-  word: string;
-  reading: string;
   form: string;
+  /** an irregular form, spelled out (来て) */
+  text?: string;
+  words: { word: string; reading: string }[];
 }
 export interface LessonPlan {
   kind: "scene" | "workshop";
@@ -53,7 +55,7 @@ interface Move {
   hard: boolean;
   famFrom: number | null;
   famTo: number;
-  usage?: { uses: number; slips: number; asks: number; heard: number; missed: number };
+  usage?: { uses: number; slips: number; asks: number; heard: number; missed: number; implied?: number };
 }
 export interface SessionResult {
   kind?: "scene" | "workshop";
@@ -101,20 +103,47 @@ export const saveHook = (passcode: string, body: { word: string; id?: string; ho
   post<{ id: string; word: string; hook: string }>("/api/hook", passcode, { ...body, today: localDay() });
 
 // ---------- verb/adjective forms ----------
+// Mirrors FORM_INFO in worker/src/forms.ts.
 const FORM_SHORT: Record<string, string> = {
   masu: "ます",
   masen: "ません",
   mashita: "ました",
+  masendeshita: "ませんでした",
+  masenka: "ませんか",
+  mashou: "ましょう",
   te: "て",
+  teiru: "ています",
+  tekudasai: "てください",
+  temoii: "てもいいですか",
+  tekara: "てから",
+  temiru: "てみる",
+  temoraeru: "てもらえますか",
+  teshimau: "てしまう",
   nai: "ない",
+  naidekudasai: "ないでください",
   ta: "た",
+  takotogaaru: "たことがあります",
+  taato: "た後で",
   tai: "たい",
-  neg: "negative",
-  past: "past",
+  tara: "たら",
+  hougaii: "たほうがいい",
+  naihougaii: "ないほうがいい",
+  nakereba: "なければなりません",
+  tewaikenai: "てはいけません",
+  pot: "られる / える",
+  "i-neg": "くない",
+  "i-past": "かった",
+  "i-te": "くて",
+  "na-neg": "じゃない",
+  "na-past": "でした",
+  "na-te": "で",
 };
 export const formName = (form: string) => FORM_SHORT[form] ?? form;
-/** 'f:食べる|たべる#te' → "て"; other ids → "". */
-export const formOfId = (id: string) => (/^f:.+#(\w+)$/.exec(id)?.[1] ?? "");
+/** An irregular word's own form item ('f:来る|くる#te', shown as 来て), as against an ending's ('f:te'). */
+const isWordForm = (id: string) => /^f:.+#/.test(id);
+/** How a form target reads on the lesson card: "〜て (行く、買う)", or "来て" for an irregular one. */
+export const formTargetText = (f: FormTarget) =>
+  isWordForm(f.id) ? f.text ?? `${f.words?.[0]?.word ?? ""}·${formName(f.form)}` : `〜${formName(f.form)} (${(f.words ?? []).map((w) => w.word).join("、")})`;
 
 // ---------- lesson card ----------
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -156,7 +185,7 @@ export class LessonCard {
     if (plan.reason) add([plan.reason]);
     if (review.length) add(["Review: ", ...jaList(review.map((w) => w.word))]);
     if (!workshop && plan.words.length) add(["Words: ", ...jaList(plan.words.map((w) => w.word))]);
-    if (plan.forms.length) add(["Forms: ", ...jaList(plan.forms.map((f) => `${f.word}·${formName(f.form)}`))]);
+    if (plan.forms.length) add(["Endings: ", ...jaList(plan.forms.map(formTargetText))]);
     $("lesson-review").replaceChildren(...reviewParts);
 
     const label = (x: SceneInfo) => {
@@ -229,6 +258,7 @@ function usageText(u: Move["usage"]): string {
     u.asks && `asked ${u.asks}×`,
     u.heard && `understood ${u.heard}×`,
     u.missed && `missed ${u.missed}×`,
+    u.implied && `inside a longer ending ${u.implied}×`,
   ].filter(Boolean);
   return parts.join(" · ");
 }
@@ -292,7 +322,8 @@ export function renderWrapup(r: SessionResult, scenes: SceneInfo[], hooks: { wor
     card.append(ul);
   }
 
-  const words = r.moves.filter((m) => m.kind !== "pattern" && m.kind !== "form");
+  // An irregular form (来て) is a word of its own; endings (〜て) get their own list.
+  const words = r.moves.filter((m) => m.kind !== "pattern" && (m.kind !== "form" || isWordForm(m.id)));
   // Grouped by which way familiarity moved, so the counts behind it decide, not only the grader's one word.
   const up = words.filter((m) => m.famTo > (m.famFrom ?? 40) || (m.famFrom == null && GOOD.has(m.outcome)));
   const down = words.filter((m) => !up.includes(m));
@@ -302,7 +333,7 @@ export function renderWrapup(r: SessionResult, scenes: SceneInfo[], hooks: { wor
     const ul = el("ul", "moves");
     for (const m of ms) {
       const li = el("li");
-      const w = el("span", "ja", m.kind === "form" ? `${m.text}·${formName(formOfId(m.id))}` : m.text);
+      const w = el("span", "ja", m.text);
       w.lang = "ja";
       const fam = m.famFrom == null ? `familiarity ${m.famTo}` : `familiarity ${m.famFrom} → ${m.famTo}`;
       const counts = usageText(m.usage);
@@ -313,8 +344,8 @@ export function renderWrapup(r: SessionResult, scenes: SceneInfo[], hooks: { wor
   };
   list("Practice these", down);
   list("You've got these", up);
-  const forms = r.moves.filter((m) => m.kind === "form");
-  list("Verb and adjective forms", forms);
+  const forms = r.moves.filter((m) => m.kind === "form" && !isWordForm(m.id));
+  list("Verb and adjective endings", forms);
   const patterns = r.moves.filter((m) => m.kind === "pattern" && GOOD.has(m.outcome));
   if (patterns.length) card.append(el("p", "muted", `Patterns used well: ${patterns.map((p) => p.text).join(" · ")}`));
   return card;

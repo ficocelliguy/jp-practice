@@ -1194,6 +1194,7 @@ function showIntro(kind: IntroKind, done = false) {
 function beginScene(p: LessonPlan) {
   const kind = introKind(p, scenes.find((x) => x.id === p.sceneId));
   showIntro(kind, kind !== "workshop" && scenes.some((x) => x.runs > 0 && introKind(p, x) === kind));
+  if (p.forms.length) showIntro("endings");
   session = { id: crypto.randomUUID(), started: new Date().toISOString(), plan: p, gradedUpTo: 0, hooks: [] };
   speaker.partnerGender = scenes.find((x) => x.id === p.sceneId)?.gender ?? "";
   lessonCard.setEnabled(false);

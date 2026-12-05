@@ -58,7 +58,8 @@ describe("saveReview", () => {
   it("scene words that never came up enter the pool at box 1, due tomorrow", async () => {
     await save(review({ items: [{ id: id("温める"), outcome: "confident" }] }));
     expect(item(id("袋"))).toMatchObject({ box: 1, due: TOMORROW, seen: 0 });
-    expect(db.rows("SELECT id FROM items")).toHaveLength(KONBINI.produce.length);
+    expect(db.rows("SELECT id FROM items WHERE kind != 'form'")).toHaveLength(KONBINI.produce.length);
+    expect(db.rows("SELECT id FROM items WHERE kind = 'form'")).toEqual([{ id: "f:tekudasai" }, { id: "f:te" }]); // 温めてください, and the て inside it
   });
 
   it("moves an existing due word up, and a box-6 word that slips down to 3", async () => {
@@ -99,17 +100,46 @@ describe("saveReview", () => {
     expect(db.row("SELECT event FROM item_events WHERE item_id = '水|みず'")).toEqual({ event: "seen_confident" });
   });
 
-  it("records verb-form grades only for real forms of real verbs", async () => {
+  it("records verb-form grades per ending, and per word only for irregular ones", async () => {
     await save(
       review({
         forms: [
           { word: "温める", form: "te", outcome: "confident" },
+          { word: "払う", form: "te", outcome: "corrected_simple" },
+          { word: "食べる", form: "te", outcome: "confident" },
+          { word: "来る", form: "te", outcome: "confident" },
           { word: "熱い", form: "tai", outcome: "confident" }, // adjectives have no たい form
           { word: "notaword", form: "te", outcome: "confident" },
         ],
       }),
     );
-    expect(db.rows("SELECT id FROM items WHERE kind = 'form'")).toEqual([{ id: `f:${id("温める")}#te` }]);
+    expect(db.rows("SELECT id, text, last_outcome FROM items WHERE kind = 'form' ORDER BY id")).toEqual([
+      { id: "f:te", text: "〜て", last_outcome: "confident" }, // two of three confident
+      { id: "f:tekudasai", text: "〜てください", last_outcome: "confident" }, // the transcript's 温めてください
+      { id: "f:来る|くる#te", text: "来て", last_outcome: "confident" },
+    ]);
+  });
+
+  it("an ending you use or get corrected on counts, even one not tracked or graded yet", async () => {
+    await save(review({ corrections: [{ said: "京都に行きて", correct: "京都に行って", kind: "simple", note_en: "" }] }), {
+      history: [a("[P] 何がしたいですか"), u("ラーメンを食べたいです"), a("[P] いいですね"), u("京都に行きて"), a("[R] 京都に行って")],
+    });
+    expect(item("f:tai")).toMatchObject({ uses: 1, slips: 0 });
+    expect(item("f:行く|いく#te")).toMatchObject({ uses: 0, slips: 1 });
+  });
+
+  it("a longer ending gives the shorter one inside it a small boost; an irregular form inside it, a use", async () => {
+    db.addItem({ id: "f:nai", kind: "form", familiarity: 50 });
+    await save(review({}), { history: [a("[P] 明日は？"), u("早く起きないといけないです"), a("[P] 大変ですね"), u("友達が来てくれます"), a("[P] いいですね")] });
+    expect(item("f:nakereba")).toMatchObject({ uses: 1 });
+    expect(item("f:nai")).toMatchObject({ uses: 0, familiarity: 52, last_outcome: "implied" });
+    expect(item("f:来る|くる#te")).toMatchObject({ uses: 1, text: "来て", reading: "きて" });
+  });
+
+  it("a tracked ending used on any word is counted", async () => {
+    db.addItem({ id: "f:tai", kind: "form", box: 2, due: "2026-12-01", familiarity: 50 });
+    await save(review({}), { history: [a("[P] 何がしたいですか"), u("お寺を見たいです"), a("[P] いいですね")] });
+    expect(item("f:tai")).toMatchObject({ uses: 1 });
   });
 
   it("dictionary incidental words keep their dictionary id; others get w:", async () => {

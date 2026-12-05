@@ -120,7 +120,7 @@ describe("pickLesson: review words", () => {
     db.addItem({ id: "b|b", familiarity: 30 });
     db.addItem({ id: "c|c", familiarity: 10 });
     db.addItem({ id: "later|later", due: "2026-12-20" }); // neither due nor hard
-    db.addItem({ id: "f:食べる|たべる#te", kind: "form" });
+    db.addItem({ id: "f:te", kind: "form" });
     db.addItem({ id: "袋|ふくろ", familiarity: 5 }); // the scene's own word: already a target
   };
 
@@ -162,10 +162,24 @@ describe("pickLesson: review words", () => {
     expect(p.forms.length).toBeLessThanOrEqual(2);
   });
 
-  it("a due form item comes back before new ones", async () => {
-    db.addItem({ id: "f:温める|あたためる#te", kind: "form", text: "温める", due: "2026-12-01" });
+  it("a due ending comes back first, with today's words to use it on", async () => {
+    db.addItem({ id: "f:te", kind: "form", text: "〜て", due: "2026-12-01" });
     const p = await pick({ sceneId: "konbini" });
-    expect(p.forms[0]).toMatchObject({ word: "温める", form: "te" });
+    expect(p.forms[0]).toMatchObject({ id: "f:te", form: "te" });
+    expect(p.forms[0].words.length).toBeGreaterThan(0);
+  });
+
+  it("new endings come in learning order, skipping ones already met", async () => {
+    expect((await pick({ sceneId: "konbini", tier: 1 })).forms[0]?.id).toBe("f:masen");
+    db.addItem({ id: "f:masen", kind: "form", due: "2026-12-20" });
+    expect((await pick({ sceneId: "konbini", tier: 1 })).forms[0]?.id).toBe("f:mashita");
+  });
+
+  it("a due ending none of today's words take uses words you know well", async () => {
+    db.addItem({ id: "f:na-past", kind: "form", due: "2026-12-01" }); // konbini has no な-adjectives
+    db.addItem({ id: "静か|しずか", text: "静か", reading: "しずか", familiarity: 80 });
+    const p = await pick({ sceneId: "konbini" });
+    expect(p.forms.find((f) => f.id === "f:na-past")?.words).toEqual([{ word: "静か", reading: "しずか" }]);
   });
 });
 

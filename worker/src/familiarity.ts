@@ -8,7 +8,7 @@
 // plus the grader's per-session outcome for target words, quiz answers, and warm-up answers (said and listening). Below HARD_BELOW a word
 // counts as hard (shorter review intervals, picked for workshops and the end-of-lesson quiz).
 
-import { formKeys, formsSaid, type FormKey } from "./forms";
+import type { FormEntry } from "./forms";
 export const FAMILIARITY_NEW = 40;
 /** English loanwords start higher: ホテル (a plain loan) you can often guess; コンビニ (shortened/Japan-made) less so. */
 export const LOAN_START = [FAMILIARITY_NEW, 50, 60];
@@ -38,13 +38,16 @@ export interface Usage {
   asks: number; // asked what it is / how to say it
   heard: number; // in a line you answered sensibly (recognition)
   missed: number; // in a line you answered off-base or didn't follow
+  /** endings only: a longer ending built on it used right (食べないといけない for ない) */
+  implied?: number;
 }
-export const NO_USAGE: Usage = { uses: 0, slips: 0, asks: 0, heard: 0, missed: 0 };
+export const NO_USAGE: Usage = { uses: 0, slips: 0, asks: 0, heard: 0, missed: 0, implied: 0 };
 const PER_USE = 6;
 const PER_SLIP = -10;
 const PER_ASK = -12;
 const PER_HEARD = 3;
 const PER_MISSED = -8;
+const PER_IMPLIED = 2;
 const SESSION_MIN = -35;
 const SESSION_MAX = 25;
 
@@ -65,7 +68,8 @@ export function nextFamiliarity(prev: number | null, outcome: string | null, u: 
     Math.max(-25, slips * PER_SLIP) +
     Math.max(-24, asks * PER_ASK) +
     Math.min(9, heard * PER_HEARD) +
-    Math.max(-16, missed * PER_MISSED);
+    Math.max(-16, missed * PER_MISSED) +
+    Math.min(6, (u.implied ?? 0) * PER_IMPLIED);
   return clampFam(base + Math.max(SESSION_MIN, Math.min(SESSION_MAX, delta + fromTranscript)));
 }
 
@@ -76,6 +80,7 @@ export function outcomeFromUsage(u: Usage): string | null {
   if (u.uses) return "confident";
   if (u.missed) return "missed_hearing";
   if (u.heard) return "heard";
+  if (u.implied) return "implied";
   return null;
 }
 
@@ -159,22 +164,46 @@ const tagged = (reply: string, tags: string[]) =>
 export function countUsage(
   history: Turn[],
   /** fam: current familiarity, if tracked. A known word (KNOWN_FROM+) in a line you asked to break down is
-   *  probably not what you wanted explained, so it isn't marked down. */
-  words: { id: string; word: string; reading: string; strict?: boolean; form?: FormKey; cls?: string; fam?: number }[],
+   *  probably not what you wanted explained, so it isn't marked down. form: a form item ('f:te', 'f:来る|くる#te'),
+   *  found through `forms` rather than by its own text. */
+  words: { id: string; word: string; reading: string; strict?: boolean; form?: boolean; fam?: number }[],
   corrections: Correction[],
   /** learner lines the grader judged off-base: they answered something other than what was said */
   offbase: string[] = [],
+  /** forms.ts formTable: which ending a line used, on whichever word */
+  forms: FormEntry[] = [],
 ): Map<string, Usage> {
-  // A form item (食べる#tai) is found by its own conjugation (食べたい), not the dictionary word's keys, and
-  // apart from them: 食べます is the word and the ます form, never the たい form.
+  // A form item (f:tai) is found by its conjugations (食べたい, 行きたい), apart from the dictionary words:
+  // 食べます is the word 食べる and the ます form, never the たい form.
+  const formTable = forms.map((e) => ({ ...e, key: normJa(e.key) })).sort((a, b) => b.key.length - a.key.length);
+  /** The form items a (normalized) line says, longest key first with each match blanked out, and the shorter
+   *  endings each one is built on (parent id → the longer ones said). */
+  const formsIn = (n: string) => {
+    let t = n;
+    const said = new Set<string>();
+    const implied = new Map<string, string[]>();
+    for (const e of formTable) {
+      if (!t.includes(e.key)) continue;
+      if (e.id) {
+        said.add(e.id);
+        for (const a of e.also) said.add(a);
+        for (const p of e.implied) implied.set(p, [...(implied.get(p) ?? []), e.id]);
+      }
+      t = t.split(e.key).join("□".repeat(e.key.length));
+    }
+    return { said, implied };
+  };
   const keyed = words
-    .map((w) => {
-      if (!w.form) return { id: w.id, word: w.word, reading: w.reading, fam: w.fam, keys: wordKeys(w.word, w.reading, w.strict), formKeys: null };
-      const all = formKeys(w.word, w.reading, w.cls ?? "").map(([f, k]): [FormKey | "", string] => [f, normJa(k)]);
-      return { id: w.id, word: w.word, reading: w.reading, fam: w.fam, keys: all.filter(([f]) => f === w.form).map(([, k]) => k), formKeys: all, form: w.form };
-    })
+    .map((w) => ({
+      id: w.id,
+      word: w.word,
+      reading: w.reading,
+      fam: w.fam,
+      form: Boolean(w.form),
+      keys: w.form ? formTable.filter((e) => e.id === w.id || e.also.includes(w.id)).map((e) => e.key) : wordKeys(w.word, w.reading, w.strict),
+    }))
     .filter((w) => w.keys.length);
-  const formItems = keyed.filter((w) => w.formKeys);
+  const formIds = new Set(keyed.filter((w) => w.form).map((w) => w.id));
   const out = new Map<string, Usage>();
   const bump = (id: string, k: keyof Usage) => {
     const u = out.get(id) ?? { ...NO_USAGE };
@@ -187,7 +216,7 @@ export function countUsage(
   // (カード inside ポイントカード, 金 inside 現金). Conjugation stems (持, 食べ) only count where they look
   // like the verb itself: see stemPattern.
   const byLength = keyed
-    .filter((w) => !w.formKeys)
+    .filter((w) => !w.form)
     .flatMap((w) => {
       const whole = [normJa(w.word), normJa(w.reading)];
       return w.keys.map((k) => ({ id: w.id, k, re: whole.includes(k) ? null : stemPattern(k) }));
@@ -202,7 +231,7 @@ export function countUsage(
       ids.add(id);
       t = re ? t.replace(new RegExp(re.source, "gu"), "□".repeat(k.length)) : t.split(k).join("□".repeat(k.length));
     }
-    for (const w of formItems) if (formsSaid(n, w.formKeys!).has(w.form!)) ids.add(w.id);
+    if (formIds.size) for (const id of formsIn(n).said) if (formIds.has(id)) ids.add(id);
     return ids;
   };
 
@@ -213,7 +242,7 @@ export function countUsage(
     const explain = EXPLAIN.exec(t.content);
     if (explain) {
       const ids = found(explain[1]);
-      for (const w of keyed) if (ids.has(w.id) && (w.fam ?? 0) < KNOWN_FROM) bump(w.id, "missed");
+      for (const w of keyed) if (ids.has(w.id) && !w.form && (w.fam ?? 0) < KNOWN_FROM) bump(w.id, "missed");
       continue;
     }
     // After a breakdown the partner repeats the line; following it then isn't fresh recognition.
@@ -235,7 +264,8 @@ export function countUsage(
         offbaseN.some((o) => refersTo(o, n)) ||
         ((english || /\[ASR-EN\]/.test(t.content)) && EN_QUESTION.test(text));
       for (const w of keyed) {
-        if (!heardIds.has(w.id) || inLineIds.has(w.id)) continue; // saying it yourself is a use, below
+        // Saying it yourself is a use, below. An ending is tracked for saying it: hearing one proves little.
+        if (!heardIds.has(w.id) || inLineIds.has(w.id) || w.form) continue;
         bump(w.id, lost ? "missed" : "heard");
       }
     }
@@ -259,6 +289,7 @@ export function countUsage(
     const corrected = Boolean(fix) || rLines.length > 0;
     const fixIds = found(fix ? fix.correct : rLines.join(" "));
 
+    const clean = new Set<string>(); // used this line with no correction touching it
     for (const w of keyed) {
       const inLine = inLineIds.has(w.id);
       // Asked in Japanese: 「温めるは何ですか」「温めるってどういう意味」「〜は英語で何ですか」
@@ -275,8 +306,11 @@ export function countUsage(
       // Said it, and no correction touched it: a use. A fix to something else in the sentence (a particle,
       // another word's form) still leaves this word right; a fix that drops or replaces it is a slip.
       if (corrected && !fixIds.has(w.id)) bump(w.id, "slips");
-      else bump(w.id, "uses");
+      else bump(w.id, "uses"), clean.add(w.id);
     }
+    // A longer ending used right counts a little toward the shorter ones it's built on (ないといけない → ない).
+    if (formIds.size && !isRepeat)
+      for (const [p, kids] of formsIn(n).implied) if (formIds.has(p) && !inLineIds.has(p) && kids.some((k) => clean.has(k))) bump(p, "implied");
   }
   return out;
 }

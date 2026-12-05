@@ -4,7 +4,7 @@
 import curriculum from "../../curriculum/scenes.json";
 import tiersPrompt from "../../prompts/tiers.md";
 import kanjiData from "../../app/src/data/kanji.json";
-import { VOCAB, classOf, entryOf, formLabel, formTarget, formsFor, isVerb, pickForms, type FormKey, type FormTarget } from "./forms";
+import { FORM_INFO, VOCAB, classOf, entryOf, formItemId, formLabel, formTarget, formsFor, isVerb, parseFormId, pickForms, type FormKey, type FormTarget } from "./forms";
 
 export interface Scene {
   id: string;
@@ -67,7 +67,7 @@ export interface LessonPlan {
   twist: number; // index into scene.twists, -1 = none
   warmup: PlanItem[];
   cameos: PlanItem[];
-  /** verb/adjective forms to draw out (CURRICULUM.md §3a) */
+  /** verb/adjective endings to draw out, each with the words to use it on (CURRICULUM.md §3a) */
   forms: FormTarget[];
   /** workshop words (3–5), or a free chat's review words (up to 6) */
   words: PlanItem[];
@@ -90,11 +90,26 @@ function parseItems(raw: unknown, max = 6): PlanItem[] {
     }))
     .filter((i) => i.word);
 }
+/** Form targets, rebuilt from the dictionary. A plan saved before endings were tracked on their own
+ *  ({word, form}, id 'f:<word>#<form>') still parses: its word is the one to use the ending on. */
 function parseForms(raw: unknown): FormTarget[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .slice(0, 4)
-    .map((f) => (typeof f?.word === "string" && typeof f?.form === "string" ? formTarget(f.word, f.form as FormKey) : null))
+    .map((f) => {
+      if (typeof f?.form !== "string") return null;
+      const words = (Array.isArray(f.words) ? f.words : [f])
+        .slice(0, 3)
+        .filter((w: unknown) => typeof (w as { word?: unknown })?.word === "string")
+        .map((w: { word: string; reading?: unknown }) => ({ word: w.word.slice(0, 40), reading: typeof w.reading === "string" ? w.reading.slice(0, 40) : "" }));
+      // Old shape: the word's own item if that form is irregular, else the ending's.
+      const id = !Array.isArray(f.words)
+        ? formItemId(words[0]?.word ?? "", f.form, words[0]?.reading)
+        : typeof f.id === "string" && parseFormId(f.id)?.form === f.form
+          ? f.id
+          : `f:${f.form}`;
+      return id ? formTarget(id, words) : null;
+    })
     .filter((f): f is FormTarget => f !== null);
 }
 export function parsePlan(raw: unknown): LessonPlan | null {
@@ -130,8 +145,12 @@ function formLines(forms: FormTarget[]): string[] {
   if (!forms.length) return [];
   return [
     "",
-    "Verb/adjective forms to draw out (ask questions whose natural answer needs this form of the word; never name the form or turn it into a drill):",
-    ...forms.map((f) => `- ${f.word}: ${formLabel(f.word, f.form)}`),
+    "Verb/adjective endings to draw out (ask questions whose natural answer needs the ending; over the session, give the learner a chance to use it with each word listed, as the scene allows; never name the form or turn it into a drill):",
+    ...forms.map((f) =>
+      parseFormId(f.id)?.wordId
+        ? `- ${f.words[0].word}, irregular: ${formLabel(f.form, f.words[0].word, f.words[0].reading)}`
+        : `- ${formLabel(f.form)}, with: ${f.words.map((w) => w.word).join(", ")}`,
+    ),
   ];
 }
 
@@ -238,6 +257,8 @@ export function kanjiPieces(word: string): string[] {
   return out;
 }
 
+const LADDER: FormKey[] = ["masu", "mashita", "te", "teiru", "tai", "ta", "takotogaaru", "tara"];
+
 function workshopBlock(plan: LessonPlan): string {
   const lines = ["## Workshop", "Today's words:"];
   for (const w of plan.words) {
@@ -246,7 +267,8 @@ function workshopBlock(plan: LessonPlan): string {
     const pieces = kanjiPieces(w.word);
     if (pieces.length) lines.push(`  Kanji pieces: ${pieces.join("; ")}`);
     const cls = classOf(w.word, w.reading);
-    if (formsFor(cls).length) lines.push(`  ${isVerb(cls) ? "Verb" : "Adjective"}: good for the form ladder (${formsFor(cls).map((f) => formLabel(w.word, f).split(" ")[0]).join(", ")}).`);
+    if (formsFor(cls).length)
+      lines.push(`  ${isVerb(cls) ? "Verb" : "Adjective"}: good for the form ladder (${(isVerb(cls) ? LADDER : formsFor(cls)).map((f) => FORM_INFO[f].short).join(", ")}).`);
   }
   lines.push(...formLines(plan.forms));
   return lines.join("\n");

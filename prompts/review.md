@@ -27,10 +27,12 @@ For recognize targets:
 - `misunderstood`: the learner didn't understand it (わからない, asked, answered wrongly, needed it rephrased or in English).
 - `not_used`: the partner never said it.
 
-`forms`: verb and adjective forms the learner produced or attempted, up to 12. One entry per (word, form family), with the word in dictionary form (食べる, 高い, 静か) and the best evidence for that form. Always include the forms listed in `form_targets` when the learner used or attempted them (if a listed form never came up, give it `not_used`, or `avoided` if the partner clearly asked for it and the learner went around it). Form families:
-- verbs: `masu` (食べます), `masen` (食べません), `mashita` (食べました, also ませんでした), `te` (食べて, inside 〜てください, 〜てから, 〜ています…), `nai` (食べない, inside 〜ないでください…), `ta` (食べた, inside 〜たことがあります, 〜たら, 〜た後で…), `tai` (食べたい)
-- adjectives: `neg` (高くない, 静かじゃない), `past` (高かった, 静かでした), `te` (高くて, 静かで)
-Outcomes as for produce targets. A form counts only when the learner said it; the partner using it doesn't count. Skip set phrases (お願いします, すみません) and です on its own.
+`forms`: verb and adjective endings the learner produced or attempted, up to 12. One entry per (word, form family), with the word in dictionary form (食べる, 高い, 静か) and the best evidence for that form; the same ending on several words is several entries (食べて and 行って: one for 食べる, one for 行く). `form_targets` lists the endings the session tried to draw out, with the words it planned to use them on: always include those when the learner used or attempted them, on any word (if a listed ending never came up, give one entry `not_used`, or `avoided` if the partner clearly asked for it and the learner went around it). Form families:
+- verb base forms: `masu` (食べます), `masen` (食べません), `mashita` (食べました), `te` (食べて on its own, joining actions: 食べて、寝ます), `nai` (食べない), `ta` (食べた), `tai` (食べたい), `pot` (can-do: 食べられます, 飲めます, 運転できます)
+- verb combinations: `masendeshita` (食べませんでした), `masenka` (食べませんか), `mashou` (食べましょう, 〜ましょうか), `teiru` (食べています, 食べてる), `tekudasai` (食べてください), `temoii` (食べてもいいですか), `tekara` (食べてから), `temiru` (食べてみたい), `temoraeru` (撮ってもらえますか, 〜ていただけますか), `teshimau` (忘れてしまいました, 食べちゃった), `naidekudasai` (食べないでください), `takotogaaru` (食べたことがあります), `taato` (食べた後で), `tara` (食べたら), `hougaii` (should: 食べたほうがいい), `naihougaii` (shouldn't: 食べないほうがいい), `nakereba` (must: 食べなければなりません, 食べないといけない, 食べなきゃ), `tewaikenai` (must not: 食べてはいけません, 食べちゃだめ)
+- い-adjectives: `i-neg` (高くない), `i-past` (高かった), `i-te` (高くて)
+- な-adjectives: `na-neg` (静かじゃない), `na-past` (静かでした), `na-te` (静かで)
+Use the most specific family: 食べています is `teiru`, not `te`; 食べてください is `tekudasai`; 食べたほうがいい is `hougaii`, not `ta`. A combination on する, 来る or 行く (来てください, 行ったことがあります) is still the combination. Outcomes as for produce targets. A form counts only when the learner said it; the partner using it doesn't count. Skip set phrases (お願いします, すみません) and です on its own.
 
 `incidental`: up to 8 other Japanese words (not targets, not particles, not set greetings) that matter for this learner's review: words they asked about, words they were corrected on, and useful words they used confidently. Dictionary form, hiragana reading, short English gloss.
 

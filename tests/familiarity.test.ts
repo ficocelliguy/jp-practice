@@ -1,4 +1,5 @@
 // Familiarity scores and transcript usage counting: what decides whether a word is "hard" and when it returns.
+import { formTable } from "../worker/src/forms";
 import { describe, expect, it } from "vitest";
 import {
   FAMILIARITY_NEW,
@@ -180,10 +181,18 @@ describe("countUsage", () => {
     expect(countUsage(h, [W.fukuro], []).size).toBe(0);
   });
 
-  it("a form item is found by its own conjugation only", () => {
-    const tai = { id: "f:食べる|たべる#tai", word: "食べる", reading: "たべる", form: "tai" as const, cls: "v1" };
-    const said = (line: string) => countUsage([u("user", line), u("assistant", "[P] いいですね")], [tai], []).get(tai.id);
+  it("an ending is found on any word, apart from the dictionary words", () => {
+    const tai = { id: "f:tai", word: "〜たい", reading: "", form: true };
+    const said = (line: string, reply = "[P] いいですね") =>
+      countUsage([u("user", line), u("assistant", reply)], [tai], [], [], formTable(normJa(line + reply))).get(tai.id);
     expect(said("ラーメンを食べたいです")).toEqual(usage({ uses: 1 }));
+    expect(said("京都に行きたいです")).toEqual(usage({ uses: 1 }));
     expect(said("ラーメンを食べました")).toBeUndefined();
+  });
+
+  it("an ending is tracked for saying it, not for hearing it", () => {
+    const te = { id: "f:te", word: "〜て", reading: "", form: true };
+    const h = [u("assistant", "[P] ここに座ってください"), u("user", "はい")];
+    expect(countUsage(h, [te], [], [], formTable(normJa("ここに座ってください"))).get("f:te")).toBeUndefined();
   });
 });

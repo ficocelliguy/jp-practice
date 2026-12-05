@@ -221,9 +221,19 @@ Rungs are tracked as patterns (§5), so a structure you keep avoiding comes back
 
 - Each scene's produce list: **≥2 verbs, ≥1 adjective**, chosen so the scene actually needs them
   (温める, 払う, 入れる; 熱い, 大きい).
-- Verbs are tracked **per form family**: ます / ました / て / ない / た / たい. Knowing 食べます doesn't
-  mean you can say 食べて or 食べた. The tracker records which forms you've used confidently and asks for
-  the weak ones (a past-tense question to get 食べました, a request to get 〜てください).
+- Verb and adjective **endings** are tracked as skills of their own, not per word. Base forms: ます / ません /
+  ました / て / ない / た / たい / can-do (られる・える). Common combinations, each its own ending: ませんでした,
+  ませんか, ましょう, ています, てください, てもいいですか, てから, てみる, てもらえますか, てしまう, ないでください,
+  たことがあります, た後で, たら, たほうがいい (should), ないほうがいい (shouldn't), なければ / ないといけない
+  (must), てはいけません (must not). Adjectives: くない / かった / くて (い) and じゃない / でした / で (な). Knowing 食べます doesn't mean you can
+  say 食べて, but once you can make て, 食べて and 行って are the same skill, so each lesson picks one or two
+  endings (due/weak ones first, then the next new one in learning order) and lists a few of its words to use
+  each one with. Irregular forms you can't get from the rule are tracked as words of their own: して / した /
+  しない / できる, 来て / 来た / こない / 来られる, 行って / 行った, ない (ある), よくない / よかった / よくて. Their
+  ます-stem forms (します, 来ます, したい) count toward the standard ending. A combination counts for the ending
+  whatever word it's on, and as a use of an irregular form inside it (来てください: てください, and 来て).
+- A longer ending gives the shorter one it's built on a small boost (+2 familiarity per use, up to +6 a
+  session): 食べないといけない is a use of "must" and a boost for ない; 食べています boosts て.
 - A small core list of ~60 high-use travel verbs and ~30 adjectives gets extra cameo priority (行く, 来る,
   帰る, 乗る, 降りる, 買う, 払う, 使う, 待つ, 探す, 分かる, 要る, 開く, 閉まる…; 高い, 安い, 近い, 遠い,
   熱い, 冷たい, 辛い, 甘い, 便利, 有名…).
@@ -334,8 +344,11 @@ that depends on how you did with them: **struggled → back soon and often; used
   repeat-after-me targets.
 - **Patterns:** keyed by pattern id, credited when you use the pattern with any filler. This tells us you
   can generalize 〜をください beyond コーヒー. The structure ladder rungs (§3a) are patterns too.
-- **Verb/adjective forms:** each verb and adjective also gets a record per form family (食べる·て,
-  食べる·た…), scheduled the same way, so a weak form comes back even when the dictionary word is solid.
+- **Verb/adjective endings:** one record per ending (〜て, 〜たほうがいい, 〜くない…), credited when you
+  use it on any verb or adjective, scheduled the same way, so a weak ending comes back even when the words
+  are solid. Every ending you say moves its familiarity, tracked or not: up for a correct use, down when a
+  correction supplies it (you said 行きて, the fix is 行って). Hearing the partner use one doesn't count.
+  Irregular forms (来て, して, よくない) get a record of their own, listed with your words.
 - **Incidental words:** anything you say or ask about that isn't a target. Logged as `seen`, so the review
   pool grows from what you actually use, not just the syllabus.
 

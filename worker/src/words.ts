@@ -1,7 +1,7 @@
 // The learner's own data: the My words screen (list, mark hard/known, edit hooks), memory hooks saved during
 // workshops, the quick-check warm-up (CURRICULUM.md §5a), and JSON export/import of everything in D1.
 
-import { ALL_ENTRIES, entryOf, parseFormId, formLabel, isVerb } from "./forms";
+import { ALL_ENTRIES, entryOf, parseFormId, formGloss, formReading, formText, isVerb } from "./forms";
 import { FAIL_EVENTS, addDays, intervalDays, isDay } from "./lesson";
 import { KNOWN_FROM, NO_USAGE, isHard, nextFamiliarity } from "./familiarity";
 import { schedule } from "./review";
@@ -70,7 +70,11 @@ export async function handleWords(env: Env): Promise<Response> {
     return {
       ...r,
       hard: Boolean(r.hard),
-      ...(f ? { form: f.form, formLabel: formLabel(f.word, f.form), wordId: f.wordId } : {}),
+      // An ending ('f:te') is listed as 〜て; an irregular word's form ('f:来る|くる#te') under its word.
+      // An irregular word's form ('f:来る|くる#te') is a word of its own: 来て, きて.
+      ...(f
+        ? { text: formText(r.id), form: f.form, formLabel: formGloss(r.id), ...(f.wordId ? { wordId: f.wordId, reading: formReading(r.id), gloss: formGloss(r.id) } : {}) }
+        : {}),
       slip: slip.get(r.id) ?? null,
     };
   });

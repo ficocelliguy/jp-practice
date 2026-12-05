@@ -54,9 +54,28 @@ describe("parsePlan", () => {
   it("keeps only real form targets", () => {
     const p = parsePlan({
       sceneId: scene.id,
-      forms: [{ word: "食べる", form: "te" }, { word: "食べる", form: "bogus" }, { word: "notaword", form: "te" }, "junk"],
+      forms: [
+        { id: "f:te", form: "te", words: [{ word: "食べる", reading: "たべる" }, { word: "高い" }, { word: "買う" }] },
+        { word: "来る", form: "te" }, // a plan saved before endings were tracked on their own: irregular → its word
+        { id: "f:食べる|たべる#tai", word: "食べる", reading: "たべる", form: "tai" }, // old shape, regular → the ending
+      ],
     });
-    expect(p?.forms).toEqual([{ id: "f:食べる|たべる#te", word: "食べる", reading: "たべる", form: "te" }]);
+    expect(p?.forms).toEqual([
+      { id: "f:te", form: "te", words: [{ word: "食べる", reading: "たべる" }, { word: "買う", reading: "かう" }] },
+      { id: "f:来る|くる#te", form: "te", text: "来て", words: [{ word: "来る", reading: "くる" }] },
+      { id: "f:tai", form: "tai", words: [{ word: "食べる", reading: "たべる" }] },
+    ]);
+    const bad = parsePlan({
+      sceneId: scene.id,
+      tier: 2,
+      forms: [
+        { id: "f:bogus", form: "bogus", words: [{ word: "食べる" }] },
+        { id: "f:te", form: "te", words: [{ word: "notaword" }] },
+        { id: "f:te", form: "te", words: [{ word: "来る" }] }, // irregular: not practice for the ending
+        "junk",
+      ],
+    });
+    expect(bad?.forms).toEqual([]);
   });
 
   it("workshop plans need words", () => {
