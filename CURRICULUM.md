@@ -565,6 +565,18 @@ or a missing field. It warns when a scene has fewer than 2 verbs or 1 adjective,
 
 Patterns live in `curriculum/patterns.yaml` (id, frame, English gloss, example, stage, and ladder rung if any): 41 patterns.
 
+## 6a. First-time instructions (keep this up to date)
+
+The first time you do each kind of session (roleplay scene, chat, free chat, real chat, word workshop) and
+the first warm-up and end-of-lesson quiz, a short English card in the transcript explains how it works:
+what to do, how to get unstuck, and the voice commands. On screen only, nothing spoken. Each shows once
+(remembered on the device, and skipped when the server shows you've already done that kind).
+
+**When adding a new kind of content later** (a new scenario `type`, a new drill, a new session mode), add
+a first-time card for it too: an `IntroKind` and an `INTROS` entry in `app/src/intros.ts`, mapped in
+`introKind` or shown where the new thing starts. `tests/intros.test.ts` fails when a scenario type appears
+that it doesn't know about, as a reminder.
+
 ## 7. Choosing today's lesson
 
 ### Lesson types and rotation

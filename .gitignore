@@ -10,3 +10,4 @@ data/raw/
 .idea/
 *.log
 __pycache__/
+app/public/models/

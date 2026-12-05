@@ -26,11 +26,14 @@
   ],
   "vars": {
     // Hard cap on characters sent to Google Text-to-Speech per calendar month (UTC).
-    "TTS_MONTHLY_CHAR_LIMIT": "1500000"
+    "TTS_MONTHLY_CHAR_LIMIT": "1500000",
+    // Hard cap on seconds of audio sent to Soniox speech-to-text per calendar month (UTC): 30 hours, about $3.60.
+    "STT_MONTHLY_SECONDS_LIMIT": "108000"
   }, // Workers AI: Whisper for English re-transcription
   "observability": { "enabled": true }
-  // Secrets (never in this file): ANTHROPIC_API_KEY, APP_PASSCODE
+  // Secrets (never in this file): ANTHROPIC_API_KEY, APP_PASSCODE, SONIOX_API_KEY (optional)
   //   wrangler secret put ANTHROPIC_API_KEY
   //   wrangler secret put APP_PASSCODE
+  //   wrangler secret put SONIOX_API_KEY
   // Local dev reads them from .dev.vars (gitignored); see .dev.vars.example.
 }

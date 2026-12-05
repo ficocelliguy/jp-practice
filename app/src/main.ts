@@ -2,7 +2,9 @@
 // After one tap on Start, the loop runs by voice until Stop / 終わり / long silence.
 
 import "./style.css";
-import { Listener, sttSupported, type SttError } from "./stt";
+import { Listener, sttSupported, type FinalInfo, type ListenerEvents, type RecognizerKind, type SttEngine, type SttError } from "./stt";
+import { SonioxEngine } from "./soniox";
+import { VoskEngine, downloadVosk, voskDownloaded } from "./vosk";
 import { Speaker, defaultCloudChoice, loadCloudVoices, loadVoices, type CloudVoice, type Engine, type Tag } from "./tts";
 import { Recorder, toWav16k } from "./recorder";
 import { streamTurn, type LineTag, type Message, type TurnTimings } from "./turn";
@@ -35,6 +37,7 @@ import {
   sendQuiz,
 } from "./quickcheck";
 import { WordsDialog, updateWord } from "./words";
+import { firstTimeIntro, introKind, type IntroKind } from "./intros";
 import { closeOnBack } from "./back";
 
 // ---------- settings ----------
@@ -57,6 +60,8 @@ interface Settings {
   quickCheck: boolean;
   endQuiz: boolean;
   continuousMic: boolean;
+  /** Phone = Chrome's Web Speech; Soniox (cloud) and Vosk (on-device) hear Japanese and English together. */
+  recognizer: RecognizerKind;
   theme: Theme;
 }
 type Theme = "dark" | "sakura" | "neon" | "kyoto";
@@ -82,6 +87,7 @@ const DEFAULTS: Settings = {
   quickCheck: true,
   endQuiz: true,
   continuousMic: true,
+  recognizer: "phone",
   theme: "dark",
 };
 const settings: Settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") };
@@ -145,6 +151,10 @@ interface TurnLog {
   requestToFirstAudioMs?: number;
   speechEndToAudioMs?: number;
   englishAsrMs?: number;
+  /** Recognizer used for the turn. */
+  engine?: RecognizerKind;
+  /** Last words heard (last partial) → its final text, for the turn's last phrase. */
+  sttMs?: number;
   tts?: string;
   ttsChars?: number;
   server?: Record<string, unknown>;
@@ -226,6 +236,7 @@ interface MicCycle {
   text?: string; // what it heard (final or committed interim)
   error?: string;
   end?: number; // ms it lived; missing = the app aborted it
+  alt?: string[]; // Vosk: both models' results for each phrase, to tune the pick rule
 }
 const micLog: MicCycle[] = JSON.parse(localStorage.getItem("micLog") ?? "[]");
 let cycle: { c: MicCycle; t0: number } | null = null;
@@ -281,7 +292,15 @@ function patienceFor(): number {
       : settings.patienceMs;
 }
 
-const listener = new Listener({
+/** Letters heard per language this turn (Soniox and Vosk report them), for sending English turns as [EN]. */
+let utteranceLangs: Record<string, number> = {};
+let lastPartialAt = 0; // when the last non-empty partial arrived
+let lastSttMs: number | undefined; // last partial → final, for the debug log
+
+const listenerEvents: ListenerEvents = {
+  onTick() {
+    sttEvent();
+  },
   onStage(stage) {
     sttEvent();
     if (stage === "start") {
@@ -293,7 +312,7 @@ const listener = new Listener({
     if (stage === "audio" && state === "listening" && patienceWait) armPatience(patienceWait);
     // Start the side recording only once the recognizer holds the mic. Opening a second stream first
     // left the recognizer with no audio on the Pixel. One recording spans the whole turn, across restarts.
-    if (stage === "audio" && state === "listening" && settings.dualAsr && listener.lang === "ja-JP" && !recorder.active) {
+    if (stage === "audio" && state === "listening" && settings.dualAsr && listener.kind === "phone" && listener.lang === "ja-JP" && !recorder.active) {
       void recorder.start();
     }
   },
@@ -303,17 +322,20 @@ const listener = new Listener({
     if (state === "paused" && wakeWords) return void wakeCommand(utterance + text);
     if (state !== "listening") return;
     if (text) {
-      lastSpeechAt = performance.now();
+      lastSpeechAt = lastPartialAt = performance.now();
       firstSpeechAt ||= lastSpeechAt;
       disarmPatience();
     }
     liveEl.textContent = utterance + text;
     liveEl.scrollTop = liveEl.scrollHeight; // keep the newest words in view once it outgrows its box
   },
-  onFinal(text) {
+  onFinal(text, info?: FinalInfo) {
     sttEvent();
     cycleMark("firstText");
     if (cycle) cycle.c.text = (cycle.c.text ?? "") + text;
+    if (cycle && info?.detail) (cycle.c.alt ??= []).push(info.detail);
+    if (lastPartialAt) lastSttMs = Math.round(performance.now() - lastPartialAt);
+    for (const [lang, n] of Object.entries(info?.langs ?? {})) utteranceLangs[lang] = (utteranceLangs[lang] ?? 0) + n;
     if (state === "paused" && wakeWords) {
       utterance += text;
       if (!wakeCommand(utterance)) utterance = "";
@@ -358,11 +380,36 @@ const listener = new Listener({
     if (code === "no-speech" || code === "aborted") return; // onEnd follows and restarts
     if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") {
       stop(`マイクが使えません (${code})`);
+    } else if (code === "quota") {
+      stop("The Soniox monthly limit is reached. Pick another recognizer in Settings → Microphone.");
+    } else if (code.startsWith("stt-key") || code.startsWith("vosk")) {
+      // Not something a restart fixes (no Soniox key set up, models missing): stop instead of looping.
+      stop(`Recognizer failed (${code}). Pick another one in Settings → Microphone.`);
     } else {
       note(`STT error: ${code}`);
     }
   },
-});
+};
+
+function makeEngine(kind: RecognizerKind): SttEngine {
+  if (kind === "soniox") return new SonioxEngine(listenerEvents, () => settings.passcode);
+  if (kind === "vosk") return new VoskEngine(listenerEvents);
+  return new Listener(listenerEvents);
+}
+let listener: SttEngine = makeEngine(settings.recognizer);
+
+/** Swap recognizers from the settings menu; a running one is replaced and the new one picks up listening. */
+function setRecognizer(kind: RecognizerKind) {
+  if (listener.kind === kind) return;
+  const wasActive = listener.active;
+  const { lang } = listener;
+  listener.abort();
+  recorder.discard();
+  listener = makeEngine(kind);
+  listener.lang = lang;
+  listener.continuous = settings.continuousMic;
+  if (wasActive && micWanted()) listener.start();
+}
 
 // ---------- status label ----------
 /** Hard-coded word lookups for the fixed status phrases, so they're tappable without an annotate call. */
@@ -487,6 +534,9 @@ function listen() {
   listener.lang = englishNext || feedback ? "en-US" : "ja-JP";
   englishNext = false;
   utterance = "";
+  utteranceLangs = {};
+  lastPartialAt = 0;
+  lastSttMs = undefined;
   liveEl.textContent = "";
   disarmPatience();
   listenStartedAt = performance.now();
@@ -525,6 +575,10 @@ function submitUtterance() {
   // Commands first, so "feedback" or "pause" works on an English-listening turn too.
   if (handleCommand(heard)) return;
   if (spokeEnglish) return sendTurn(`[EN] ${heard}`, heard);
+  if (listener.kind !== "phone") {
+    // Soniox and Vosk hear both languages: a mostly-English turn goes as [EN], a mixed one as heard.
+    return mostlyEnglish(utteranceLangs) || looksLikeEnglish(heard) ? sendTurn(`[EN] ${heard}`, heard) : sendTurn(heard, heard);
+  }
   if (settings.dualAsr && (ENGLISH_TRIGGER.test(heard) || looksLikeEnglish(heard))) return dualTranscribe(heard, recording);
   // No side recording: English the Japanese recognizer mangled gets a retry with the English recognizer.
   if (looksLikeEnglish(heard)) {
@@ -569,6 +623,12 @@ async function dualTranscribe(heard: string, recording: Promise<Blob | null>) {
   note(`English transcription unavailable (${problem})`);
   if (looksLikeEnglish(heard)) return askForEnglish("Sorry, I didn't catch that. Go ahead in English.");
   sendTurn(heard, "", asrMs);
+}
+
+/** At least 60% of the letters heard were tagged English (Soniox and Vosk only). */
+function mostlyEnglish(langs: Record<string, number>): boolean {
+  const total = Object.values(langs).reduce((s, n) => s + n, 0);
+  return total > 0 && (langs.en ?? 0) / total >= 0.6;
 }
 
 /** Mostly Latin letters and at least two words: probably English heard by the Japanese recognizer. */
@@ -739,6 +799,8 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
     patienceMs: settings.patienceMs,
     endToRequestMs: Math.round(timings.requestAt - speechEnd),
     englishAsrMs,
+    engine: listener.kind,
+    sttMs: lastSttMs,
     tts: speaker.usingCloud ? "google" : "phone",
   };
   const cloudCharsBefore = speaker.cloudChars;
@@ -944,6 +1006,7 @@ async function endLesson() {
   endLoad(step, () => {
     if (!words.length) return stopAloud();
     drill = new QuickCheck(words, "quiz", sessionId);
+    showIntro("quiz");
     drill.next();
     note(`Quiz: ${words.length} words from today. English word → say it in Japanese. Say "skip" to finish.`);
     drillAsk([{ tag: "TE", text: "Quick quiz!" }]);
@@ -979,6 +1042,7 @@ async function startDrill(p: LessonPlan) {
     if (!words.length) return beginScene(p);
     drill = new QuickCheck(words);
     warmedUp = true;
+    showIntro("warmup", (quickcheck?.runs ?? 0) > 0);
     drill.next();
     const listening = words.some(byEar) ? " 🎧 Japanese word → say what it means in English." : "";
     note(`Warm-up: English word → say it in Japanese.${listening} Say "skip" to go to the lesson.`);
@@ -1119,7 +1183,17 @@ function saveDrill() {
     .catch((e: Error) => note(`Couldn't save the quick check (${e.message}).`));
 }
 
+/** The first-time card for this kind of session, above what follows; `done` = the server shows you've done it. */
+function showIntro(kind: IntroKind, done = false) {
+  const card = firstTimeIntro(kind, done);
+  if (!card) return;
+  transcriptEl.append(card);
+  annotateWithin(card); // tap-to-look-up on the Japanese commands
+}
+
 function beginScene(p: LessonPlan) {
+  const kind = introKind(p, scenes.find((x) => x.id === p.sceneId));
+  showIntro(kind, kind !== "workshop" && scenes.some((x) => x.runs > 0 && introKind(p, x) === kind));
   session = { id: crypto.randomUUID(), started: new Date().toISOString(), plan: p, gradedUpTo: 0, hooks: [] };
   speaker.partnerGender = scenes.find((x) => x.id === p.sceneId)?.gender ?? "";
   lessonCard.setEnabled(false);
@@ -1531,7 +1605,7 @@ function note(text: string) {
 
 function showLatency(l: TurnLog) {
   const s = (ms?: number) => (ms == null ? "–" : `${(ms / 1000).toFixed(1)}s`);
-  latencyEl.textContent = `stop talking → voice: ${s(l.speechEndToAudioMs)}  (wait ${s(l.endToRequestMs)}, model+tts ${s(l.requestToFirstAudioMs)})`;
+  latencyEl.textContent = `stop talking → voice: ${s(l.speechEndToAudioMs)}  (${l.engine ?? "phone"} ${s(l.sttMs)}, wait ${s(l.endToRequestMs)}, model+tts ${s(l.requestToFirstAudioMs)})`;
 }
 
 function renderLog() {
@@ -1585,6 +1659,7 @@ function syncSettingsForm() {
   document.body.classList.toggle("no-furigana", !settings.furigana);
   if (!isTheme(settings.theme)) settings.theme = "dark";
   document.documentElement.dataset.theme = settings.theme;
+  document.body.dataset.recognizer = settings.recognizer;
   // Every theme but Dark uses the shared scenic layout in style.css (see THEMES.md).
   document.documentElement.toggleAttribute("data-scenic", settings.theme !== "dark");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[settings.theme]);
@@ -1613,8 +1688,11 @@ form.addEventListener("input", () => {
   settings.quickCheck = f.get("quickCheck") === "on";
   settings.endQuiz = f.get("endQuiz") === "on";
   settings.continuousMic = f.get("continuousMic") === "on";
+  const recognizer = f.get("recognizer");
+  settings.recognizer = recognizer === "soniox" || recognizer === "vosk" ? recognizer : "phone";
   const theme = f.get("theme");
   settings.theme = isTheme(theme) ? theme : "dark";
+  setRecognizer(settings.recognizer);
   listener.continuous = settings.continuousMic;
   applyVoiceSettings();
   saveSettings();
@@ -1691,6 +1769,51 @@ async function refreshCloudVoices() {
   syncSettingsForm();
 }
 refreshCloudVoices();
+
+// ---------- recognizer status (Settings → Microphone) ----------
+const SONIOX_USD_PER_HOUR = 0.12;
+async function refreshSonioxStatus() {
+  const el = $("soniox-status");
+  if (!settings.passcode) return void (el.textContent = "Enter the passcode to see Soniox usage.");
+  try {
+    const res = await fetch("/api/stt/usage", { headers: { "x-passcode": settings.passcode } });
+    const u = (await res.json()) as { seconds?: number; limit?: number; configured?: boolean };
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const min = (sec: number) => Math.round(sec / 60).toLocaleString();
+    const used = u.seconds ?? 0;
+    el.textContent =
+      (u.configured ? "" : "No Soniox key on the server yet (wrangler secret put SONIOX_API_KEY). ") +
+      `Used this month: ${min(used)} of ${min(u.limit ?? 0)} minutes (about $${((used / 3600) * SONIOX_USD_PER_HOUR).toFixed(2)}). Needs a connection the whole time.`;
+  } catch (e) {
+    el.textContent = `Soniox usage unavailable (${(e as Error).message}).`;
+  }
+}
+async function refreshVoskStatus() {
+  $("vosk-status").textContent = (await voskDownloaded())
+    ? "Models downloaded (about 86 MB). Works offline; less accurate on learner Japanese."
+    : "Models not downloaded yet (about 86 MB). Download them on Wi-Fi, or they load the first time you start a lesson.";
+}
+const voskBtn = $<HTMLButtonElement>("vosk-download");
+voskBtn.addEventListener("click", async () => {
+  voskBtn.disabled = true;
+  const el = $("vosk-status");
+  try {
+    await downloadVosk((done, total) => (el.textContent = `Downloading… ${Math.round(done / 1e6)} of ${Math.round(total / 1e6)} MB`));
+    await refreshVoskStatus();
+  } catch (e) {
+    el.textContent = `Download failed: ${(e as Error).message}`;
+  } finally {
+    voskBtn.disabled = false;
+  }
+});
+function refreshRecognizerStatus() {
+  if (settings.recognizer === "soniox") void refreshSonioxStatus();
+  if (settings.recognizer === "vosk") void refreshVoskStatus();
+}
+$("open-settings").addEventListener("click", refreshRecognizerStatus);
+form.addEventListener("change", (e) => {
+  if ((e.target as HTMLSelectElement).name === "recognizer") refreshRecognizerStatus();
+});
 
 new WordsDialog(() => settings.passcode);
 

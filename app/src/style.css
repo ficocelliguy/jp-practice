@@ -157,6 +157,9 @@ main {
 body.audio-only #transcript { display: none; }
 body[data-engine="cloud"] .engine-phone, body[data-engine="phone"] .engine-cloud { display: none; }
 .engine-cloud, .engine-phone { display: grid; gap: 12px; }
+/* Settings that only apply to one recognizer (Settings → Microphone). */
+body:not([data-recognizer="phone"]) .rec-phone, body:not([data-recognizer="soniox"]) .rec-soniox, body:not([data-recognizer="vosk"]) .rec-vosk { display: none; }
+.rec-soniox, .rec-vosk { display: grid; gap: 8px; }
 
 /* ---------- top bar + settings dialog ---------- */
 .topbar { display: flex; justify-content: flex-end; align-items: center; gap: 4px; margin-bottom: -6px; }
@@ -329,6 +332,19 @@ span.tile { background: transparent; border-style: dashed; }
 #lesson-change summary { color: var(--muted); font-size: 0.85rem; cursor: pointer; }
 #lesson-change label { display: grid; gap: 4px; margin-top: 8px; font-size: 0.9rem; }
 #lesson-change select { font: inherit; padding: 6px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; }
+
+/* ---------- first-time intro card (intros.ts) ---------- */
+.intro {
+  padding: 12px 16px;
+  background: var(--panel);
+  border-left: 3px solid var(--muted);
+  border-radius: 12px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.intro h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.intro ul { margin: 0; padding-left: 1.1em; }
+.intro li { margin: 4px 0; }
 
 /* ---------- wrap-up card ---------- */
 .wrapup {

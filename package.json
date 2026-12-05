@@ -9,6 +9,7 @@
     "deploy": "vite build && wrangler deploy",
     "typecheck": "tsc -p app && tsc -p worker",
     "scenes": "node pipeline/build-scenes.mjs && node pipeline/check-scenes.mjs",
+    "models": "node pipeline/build-models.mjs",
     "migrate": "wrangler d1 migrations apply jp-practice --remote",
     "feedback": "wrangler d1 execute jp-practice --remote --command \"SELECT id, created, scene_id, text FROM requests WHERE status = 'open' ORDER BY id\"",
     "feedback:done": "node pipeline/feedback-done.mjs",
@@ -24,6 +25,7 @@
     "yaml": "^2.9.1"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.16.0"
+    "@anthropic-ai/sdk": "^1.16.0",
+    "vosk-browser": "^0.0.8"
   }
 }

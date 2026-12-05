@@ -114,11 +114,26 @@
                 >Patience after you stop: <span id="patience-value"></span>
                 <input name="patienceMs" type="range" min="400" max="3000" step="100" />
               </label>
-              <label class="row"
-                ><input name="continuousMic" type="checkbox" /> Keep the mic open between phrases (fewer mic beeps and less chopping; turn off if the mic misbehaves)</label
+              <label class="row rec-phone"
+                ><input name="continuousMic" type="checkbox" /> Keep the mic open between phrases (fewer mic beeps and less chopping; turn off if the mic misbehaves; Phone recognizer only)</label
               >
-              <label class="row"
-                ><input name="dualAsr" type="checkbox" /> Also transcribe in English when I say 英語 / English (records the turn's audio; stops the mic hearing you in Brave on Android)</label
+              <label
+                >Recognizer
+                <select name="recognizer">
+                  <option value="phone">Phone (Chrome, free)</option>
+                  <option value="soniox">Cloud (Soniox, hears English too)</option>
+                  <option value="vosk">On-device (Vosk, offline, hears English too)</option>
+                </select>
+              </label>
+              <div class="rec-soniox">
+                <p id="soniox-status" class="muted"></p>
+              </div>
+              <div class="rec-vosk">
+                <p id="vosk-status" class="muted"></p>
+                <button id="vosk-download" type="button">Download models now</button>
+              </div>
+              <label class="row rec-phone"
+                ><input name="dualAsr" type="checkbox" /> Also transcribe in English when I say 英語 / English (Phone recognizer only; records the turn's audio, which stops the mic hearing you on Android)</label
               >
             </div>
           </details>

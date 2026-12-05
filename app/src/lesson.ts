@@ -32,6 +32,8 @@ export type QuickcheckStatus = QcStatus;
 export interface SceneInfo {
   id: string;
   type: string;
+  /** free chats with no roleplay */
+  real?: boolean;
   stage: number;
   title: string;
   title_en: string;

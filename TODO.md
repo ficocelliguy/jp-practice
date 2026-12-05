@@ -282,7 +282,16 @@ same stale workshop `fea33c54…` opening as #9–#13, so it says nothing about 
 
 ## Recognizer options: Soniox (cloud) and Vosk (on-device)
 
-Planned 2026-12-04, not started. Add two speech recognizers next to Chrome's Web Speech one, picked in settings, so
+Planned 2026-12-04. **Built 2026-12-05, not yet tested on the phone.** Code: `app/src/mic.ts`, `app/src/soniox.ts`,
+`app/src/vosk.ts`, the engine interface in `app/src/stt.ts`, routes in `worker/src/index.ts`, migration
+`0007_stt_usage.sql` (0006 was already taken), `pipeline/build-models.mjs`, tests in `tests/recognizers.test.ts` and
+`tests/stt-api.test.ts`. Differences from the plan below: Soniox emits a final only at `<end>` (partials show the
+final-so-far plus non-final text), closes on every turn instead of sending keepalives, and a new `onTick` event
+keeps the mic watchdog quiet through silence. Vosk's pick rule gives Japanese a 0.1 confidence margin (flipped
+when the app expects English); both results go in the mic log's `alt`. The turn log has `engine` and `sttMs` (last
+partial → final), and the latency line shows them.
+
+Add two speech recognizers next to Chrome's Web Speech one, picked in settings, so
 they can be compared in the car for accuracy, delay and cost. Both hear English and Japanese in the same turn, which
 fixes the `dualAsr` mic bug above and TODO #7 when they're selected.
 

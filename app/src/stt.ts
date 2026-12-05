@@ -6,20 +6,46 @@ type Recognizer = any;
 
 export type SttError = "not-allowed" | "service-not-allowed" | "audio-capture" | "network" | "no-speech" | "aborted" | string;
 
+/** What the recognizer that produced a final can say about it (the Soniox and Vosk engines). */
+export interface FinalInfo {
+  /** Letters heard per language in this final, e.g. { ja: 5, en: 12 }. */
+  langs?: Record<string, number>;
+  /** Extra detail for the mic log, e.g. both Vosk results and their scores. */
+  detail?: string;
+}
+
 export interface ListenerEvents {
   onPartial(text: string): void;
-  onFinal(text: string): void;
+  onFinal(text: string, info?: FinalInfo): void;
   onEnd(): void;
   onError(code: SttError): void;
   /** Progress of one recognizer: "start" → "audio" (mic open) → "sound" → "speech". */
   onStage?(stage: "start" | "audio" | "sound" | "speech"): void;
+  /** The engine is alive and hearing audio (the streaming engines, about once a second, even in silence). */
+  onTick?(): void;
+}
+
+export type RecognizerKind = "phone" | "soniox" | "vosk";
+
+/** A speech recognizer the lesson loop can drive: Chrome's (Listener), Soniox, or Vosk. */
+export interface SttEngine {
+  readonly kind: RecognizerKind;
+  /** "ja-JP", or "en-US" when the app expects English. Soniox and Vosk hear both; for them it's a hint. */
+  lang: string;
+  /** Soniox and Vosk always stay open between phrases; setting this has no effect on them. */
+  continuous: boolean;
+  readonly active: boolean;
+  start(): void;
+  /** Stop immediately, discarding pending audio. No onEnd is delivered for an aborted recognizer. */
+  abort(): void;
 }
 
 export function sttSupported(): boolean {
   return Boolean((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
 }
 
-export class Listener {
+export class Listener implements SttEngine {
+  readonly kind = "phone";
   private rec: Recognizer | null = null;
   /**
    * Keep one recognizer open across pauses. Without it, Android ends the recognizer after every phrase:

@@ -25,6 +25,8 @@ interface Env {
   GOOGLE_TTS_API_KEY?: string;
   DB: D1Database;
   TTS_MONTHLY_CHAR_LIMIT: string;
+  SONIOX_API_KEY?: string;
+  STT_MONTHLY_SECONDS_LIMIT: string;
 }
 
 const MODELS = {
@@ -54,6 +56,9 @@ export default {
     if (url.pathname === "/api/tts" && req.method === "POST") return handleTts(req, env);
     if (url.pathname === "/api/tts/voices") return handleVoices(env);
     if (url.pathname === "/api/tts/usage") return json(await ttsUsage(env));
+    if (url.pathname === "/api/stt/soniox-key" && req.method === "POST") return handleSonioxKey(env);
+    if (url.pathname === "/api/stt/usage" && req.method === "POST") return handleSttUsage(req, env);
+    if (url.pathname === "/api/stt/usage") return json({ ...(await sttUsage(env)), configured: Boolean(env.SONIOX_API_KEY) });
     if (url.pathname === "/api/lesson/plan" && req.method === "POST") return handlePlan(req, env);
     if (url.pathname === "/api/session/end" && req.method === "POST") return handleSessionEnd(req, env);
     if (url.pathname === "/api/feedback" && req.method === "POST") return handleFeedback(req, env);
@@ -238,6 +243,7 @@ async function handlePlan(req: Request, env: Env): Promise<Response> {
   const scenes = SCENES.map((s) => ({
     id: s.id,
     type: s.type,
+    ...(s.real ? { real: true } : {}),
     stage: s.stage,
     title: s.title,
     title_en: s.title_en,
@@ -463,6 +469,65 @@ function toBase64(bytes: Uint8Array): string {
   let s = "";
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
+}
+
+// ---------- Soniox speech-to-text ----------
+// The browser streams audio straight to Soniox with a short-lived key minted here, so the real key never
+// leaves the Worker. The client reports the seconds it sent; the monthly cap refuses new keys once reached.
+
+/** A single-use Soniox key for one WebSocket session. */
+async function handleSonioxKey(env: Env): Promise<Response> {
+  if (!env.SONIOX_API_KEY) return json({ error: "soniox_not_configured" }, 501);
+  const usage = await sttUsage(env);
+  if (usage.seconds >= usage.limit) {
+    return json({ error: `monthly limit reached (${Math.round(usage.seconds / 60)} of ${Math.round(usage.limit / 60)} minutes)` }, 429);
+  }
+  const res = await fetch("https://api.soniox.com/v1/auth/temporary-api-key", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${env.SONIOX_API_KEY}` },
+    body: JSON.stringify({
+      usage_type: "transcribe_websocket",
+      expires_in_seconds: 60,
+      single_use: true,
+      max_session_duration_seconds: 900,
+    }),
+  });
+  if (!res.ok) return json({ error: `soniox ${res.status}: ${(await res.text()).slice(0, 200)}` }, 502);
+  const { api_key } = (await res.json()) as { api_key?: string };
+  if (!api_key) return json({ error: "no_key" }, 502);
+  return json({ api_key });
+}
+
+/** Most one report can add: a session lasts at most 900 s (the key's max_session_duration_seconds). */
+const MAX_STT_REPORT_SECONDS = 900;
+
+/** The client reports seconds of audio it sent to Soniox. Body: {seconds}. */
+async function handleSttUsage(req: Request, env: Env): Promise<Response> {
+  let body: { seconds?: unknown };
+  try {
+    body = await req.json();
+  } catch {
+    return json({ error: "bad_json" }, 400);
+  }
+  const seconds = body.seconds;
+  if (typeof seconds !== "number" || !Number.isInteger(seconds) || seconds < 1 || seconds > MAX_STT_REPORT_SECONDS) {
+    return json({ error: "bad_request" }, 400);
+  }
+  const month = new Date().toISOString().slice(0, 7);
+  await env.DB.prepare(
+    "INSERT INTO stt_usage (month, seconds) VALUES (?1, ?2) ON CONFLICT(month) DO UPDATE SET seconds = seconds + ?2",
+  )
+    .bind(month, seconds)
+    .run();
+  return json(await sttUsage(env));
+}
+
+/** Seconds sent to Soniox this calendar month (UTC) and the configured cap. */
+async function sttUsage(env: Env): Promise<{ month: string; seconds: number; limit: number }> {
+  const month = new Date().toISOString().slice(0, 7);
+  const row = await env.DB.prepare("SELECT seconds FROM stt_usage WHERE month = ?1").bind(month).first<{ seconds: number }>();
+  const limit = Number(env.STT_MONTHLY_SECONDS_LIMIT) || 0; // unset or invalid → 0 → Soniox refused (fails closed)
+  return { month, seconds: row?.seconds ?? 0, limit };
 }
 
 // ---------- Google Cloud Text-to-Speech ----------
