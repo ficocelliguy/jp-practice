@@ -238,7 +238,8 @@ use them and ways to remember them. Still all spoken and hands-free, still in th
 
 ### What's in a workshop
 
-The picker chooses 3–5 words, mostly `hard` items and verbs/adjectives from upcoming scenes, then mixes
+The picker chooses 3–5 words, mostly `hard` items and words from upcoming scenes (about half
+verbs/adjectives, half other words), then mixes
 these activities:
 
 | Activity | What happens | Example |
@@ -279,6 +280,27 @@ these activities:
 Workshops use a different prompt block from scenes (§8): no partner, the teacher leads, and correction
 rules are looser. Mistakes in "make it yours" sentences get fixed simply, never with [R].
 
+## 3c. Free chats (open conversation that reinforces your words)
+
+Scenes and chats have a fixed goal and fixed target words. Free chats have neither: no task to finish, the
+learner can steer anywhere, and the words come from the review pile instead of the scene. Each session the
+picker takes up to 6 words: `hard` first, then due, then least familiar, about half verbs/adjectives and half
+other words. A new learner with little to review gets the most useful words not met yet. The partner
+steers topics so each word has a natural reason to come up, but never names or quizzes them.
+
+Two kinds (`type: free` in the scenario file, `produce: []`):
+- **Setting chats:** a person and a place, introduced at the start for context (the retired teacher in the
+  next shinkansen seat, a traveler in a guesthouse kitchen, a man walking his shiba, a language-exchange
+  partner, a hiker at a mountain hut). The `flow` is topic ideas, not steps.
+- **Real chats** (`real: true`): no roleplay. The learner talks as themselves about their actual life (this
+  week, their real trip plans, a topic they pick). The partner has no invented backstory and never invents
+  facts about the learner; it asks.
+
+Chat slots (§7) alternate between structured chats and free chats. Once every structured chat has run,
+they rotate: the one run longest ago comes back. Free chats never queue as replays; the next one is the
+one run longest ago. The partner wraps up after about ten to
+twelve learner turns. Tier and tier-passing work as for scenes, counted against that session's words.
+
 ## 4. Making one scene last: tiers and twists
 
 Replaying the same scene is good for retention, but only if it isn't identical every time.
@@ -287,7 +309,8 @@ Replaying the same scene is good for retention, but only if it isn't identical e
 
 | Tier | Partner behavior | Goal |
 |---|---|---|
-| 1 — Guided | Slow, plain です/ます, mostly yes/no or either/or questions, partner rephrases first, teacher hints if still stuck | Say the targets at all |
+| 0 — First steps | Slow, short plain です/ます, almost only yes/no questions; only when chosen by hand, never picked automatically (for absolute beginners) | Follow the scene and answer |
+| 1 — Guided | Slow, plain です/ます, mostly either/or questions; a bare はい/いいえ gets a follow-up that needs a verb or adjective; partner rephrases first, teacher hints if still stuck | Say the targets at all |
 | 2 — Natural | Normal speed, open questions, light service keigo | Hold the scene without hints |
 | 3 — Real | Real-shop keigo and speed, one twist, teacher only steps in for significant mistakes | Cope with surprises |
 
@@ -551,7 +574,7 @@ There are three kinds of session, mixed so no two days in a row feel the same:
 | Type | What it is | Share |
 |---|---|---|
 | **Scene** | Roleplay (§3), often with a small-talk tail | ~50% |
-| **Chat** | Standalone small talk with a person (§3 small talk) | ~25% |
+| **Chat** | Standalone small talk with a person (§3 small talk), alternating with free chats (§3c) | ~25% |
 | **Workshop** | Word work, no roleplay (§3b) | ~25% |
 
 Rules of thumb:
@@ -565,12 +588,15 @@ Rules of thumb:
 
 A scene or chat session (PLAN.md §7) is warm-up → scene → wrap-up. The picker decides the scene and tier:
 
-1. **Warm-up:** 2–3 due review items, `hard` first (§5); or a numbers mini-drill every few days, or
-   sooner if number items keep failing.
+1. **Review words:** up to 3 of the words you're working on (due or `hard`, §5) that fit this scene
+   naturally. When the plan is made, Haiku looks at the 15 most urgent and picks the ones the scene would
+   plausibly call for, or none rather than a forced fit; if that call fails, a word fits when it (or its
+   verb/adjective stem) appears in the scene's Japanese text. Each one comes up once, whichever way fits:
+   the partner draws it out of you, or uses it in a line you have to understand to answer (graded as
+   heard / missed, like any word you hear).
 2. **Scene:** usually the next scene in the current stage at tier 1. If a recent scene hasn't reached
    tier 2, replay it at tier 2 instead (roughly every other day). If many due or `hard` items belong to
    one older scene, replay that scene at tier 3 with a twist instead.
-3. **Cameos:** 2–4 more due items from other scenes, listed in the scene block as "work in if natural".
 
 ### 7a. Placement (first 2–3 sessions)
 

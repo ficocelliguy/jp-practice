@@ -17,6 +17,16 @@ describe("parsePlan", () => {
     expect(p).toMatchObject({ kind: "scene", sceneId: scene.id, tier: 3, twist: 0, warmup: [item], reason: "due" });
   });
 
+  it("keeps words only for free chats", () => {
+    const free = SCENES.find((s) => s.type === "free")!;
+    expect(parsePlan({ sceneId: free.id, words: [item] })?.words).toEqual([item]);
+    expect(parsePlan({ sceneId: scene.id, words: [item] })?.words).toEqual([]);
+  });
+
+  it("accepts tier 0", () => {
+    expect(parsePlan({ sceneId: scene.id, tier: 0 })?.tier).toBe(0);
+  });
+
   it("falls back to tier 2 and no twist on bad values", () => {
     const p = parsePlan({ sceneId: scene.id, tier: 7, twist: scene.twists.length });
     expect(p?.tier).toBe(2);

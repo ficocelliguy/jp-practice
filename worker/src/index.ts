@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import partnerPrompt from "../../prompts/partner.md";
 import annotatePrompt from "../../prompts/annotate.md";
 import workshopPrompt from "../../prompts/workshop.md";
-import { SCENES, isDay, lessonBlock, parsePlan, pickLesson } from "./lesson";
+import { SCENES, isDay, lessonBlock, parsePlan, pickLesson, type FitPicker } from "./lesson";
 import { handleSessionEnd } from "./review";
 import {
   handleExport,
@@ -187,6 +187,34 @@ async function handleTurn(req: Request, env: Env): Promise<Response> {
 }
 
 // ---------- lesson plans ----------
+const FIT_PROMPT = `A beginner Japanese learner (about JLPT N5–N4) is about to do a spoken roleplay. You get the scene and a list of words they are reviewing, most urgent first. Pick up to 3 words that would come up naturally in this scene: something the learner could plausibly need to say there, or that the other person would plausibly say to them, without the conversation being bent out of shape. Aim for a mix of word types (nouns, verbs, adjectives, expressions) rather than all one kind, and prefer earlier words when the fit is equally good. Pick none rather than a forced fit. Reply with only a JSON array of the chosen ids, best first, e.g. ["払う|はらう"] or [].`;
+
+/** Asks Haiku which review words fit the scene; pickLesson falls back to a text match if this throws. */
+function fitPicker(env: Env): FitPicker {
+  return async (scene, candidates) => {
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 8000, maxRetries: 0 });
+    const msg = await client.messages.create({
+      model: MODELS.haiku,
+      max_tokens: 200,
+      system: FIT_PROMPT,
+      messages: [
+        {
+          role: "user",
+          content: JSON.stringify({
+            scene: { title: `${scene.title} (${scene.title_en})`, place: scene.place, partner: scene.partner.role, goal: scene.goal_en, flow: scene.flow },
+            words: candidates.map(({ id, word, gloss }) => ({ id, word, gloss })),
+          }),
+        },
+      ],
+      thinking: { type: "disabled" },
+    });
+    const text = msg.content.map((b) => (b.type === "text" ? b.text : "")).join("");
+    const ids: unknown = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
+    if (!Array.isArray(ids)) throw new Error("not an array");
+    return ids.filter((x): x is string => typeof x === "string");
+  };
+}
+
 /** Body: {today, sceneId?, tier?, exclude?}. Returns the plan plus the scene list for the app's menu. */
 async function handlePlan(req: Request, env: Env): Promise<Response> {
   let body: { today?: unknown; sceneId?: unknown; tier?: unknown; exclude?: unknown };
@@ -201,6 +229,7 @@ async function handlePlan(req: Request, env: Env): Promise<Response> {
     sceneId: typeof body.sceneId === "string" ? body.sceneId : undefined,
     tier: typeof body.tier === "number" ? body.tier : undefined,
     exclude: typeof body.exclude === "string" ? body.exclude : undefined,
+    fit: fitPicker(env),
   });
   const progress = (
     await env.DB.prepare("SELECT scene_id, tier_reached, runs FROM scene_progress").all<{ scene_id: string; tier_reached: number; runs: number }>()

@@ -1,0 +1,27 @@
+id: free-guesthouse-traveler
+type: free
+stage: 1
+title: ゲストハウスの台所で
+title_en: "Free chat: a fellow traveler in a guesthouse kitchen"
+place: 京都のゲストハウスの共用キッチン、夜
+partner:
+  role: 同じゲストハウスの旅行者
+  gender: female
+  persona: 三十代。東京の会社員で、一人旅が好き。写真とカフェめぐりが趣味。明るくて、質問が多い。
+goal_en: A woman from Tokyo on a solo trip is cooking next to you. Chat about anything.
+
+patterns: [past-mashita, ga-suki, ta-koto-ga-aru, tsumori, te-kara]
+produce: []
+recognize:
+  - いい匂いですね。何を作ってるんですか
+  - 明日はどこを回る予定ですか
+opening: こんばんは。いい匂いですね。何を作っているんですか。
+flow:
+  - what you're each cooking and eating
+  - what you did today, what you'll do tomorrow
+  - traveling alone, favorite trips
+  - photos, cafes, hobbies
+  - good night
+twists: []
+smalltalk: []
+reviews_from: []

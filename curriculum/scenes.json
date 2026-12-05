@@ -6163,6 +6163,299 @@
     "favorite-food",
     "decline-invitation"
    ]
+  },
+  {
+   "id": "free-shinkansen-neighbor",
+   "order": 57,
+   "type": "free",
+   "stage": 1,
+   "title": "新幹線の隣の席",
+   "title_en": "Free chat: the woman in the next seat on the shinkansen",
+   "place": "東京から金沢へ行く新幹線の中",
+   "partner": {
+    "role": "隣の席の女性",
+    "gender": "female",
+    "persona": "七十代。金沢に住んでいて、東京の孫に会った帰り。元小学校の先生で、ゆっくり、やさしく話す。話すのが好きで、みかんをくれる。"
+   },
+   "goal_en": "The woman beside you is a retired teacher from Kanazawa heading home after visiting her grandkids. Chat about anything.",
+   "patterns": [
+    "kara-kimashita",
+    "ga-suki",
+    "wa-dou-deshita-ka",
+    "te-linking",
+    "kara-because"
+   ],
+   "produce": [],
+   "recognize": [
+    "みかん、どうぞ",
+    "どちらまで行かれるんですか"
+   ],
+   "opening": "すみません、この席、よろしいですか。…どちらからですか。",
+   "flow": [
+    "where you're from and where you're going",
+    "her grandkids, your family",
+    "what you've seen in Japan, what you want to see in Kanazawa",
+    "food you like, food she recommends",
+    "she gets off first and says goodbye"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
+  },
+  {
+   "id": "free-guesthouse-traveler",
+   "order": 58,
+   "type": "free",
+   "stage": 1,
+   "title": "ゲストハウスの台所で",
+   "title_en": "Free chat: a fellow traveler in a guesthouse kitchen",
+   "place": "京都のゲストハウスの共用キッチン、夜",
+   "partner": {
+    "role": "同じゲストハウスの旅行者",
+    "gender": "female",
+    "persona": "三十代。東京の会社員で、一人旅が好き。写真とカフェめぐりが趣味。明るくて、質問が多い。"
+   },
+   "goal_en": "A woman from Tokyo on a solo trip is cooking next to you. Chat about anything.",
+   "patterns": [
+    "past-mashita",
+    "ga-suki",
+    "ta-koto-ga-aru",
+    "tsumori",
+    "te-kara"
+   ],
+   "produce": [],
+   "recognize": [
+    "いい匂いですね。何を作ってるんですか",
+    "明日はどこを回る予定ですか"
+   ],
+   "opening": "こんばんは。いい匂いですね。何を作っているんですか。",
+   "flow": [
+    "what you're each cooking and eating",
+    "what you did today, what you'll do tomorrow",
+    "traveling alone, favorite trips",
+    "photos, cafes, hobbies",
+    "good night"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
+  },
+  {
+   "id": "free-park-bench",
+   "order": 59,
+   "type": "free",
+   "stage": 1,
+   "title": "公園のベンチで",
+   "title_en": "Free chat: a man walking his shiba in the park",
+   "place": "大阪の公園のベンチ、朝",
+   "partner": {
+    "role": "犬の散歩をしている男性",
+    "gender": "male",
+    "persona": "六十代。去年、会社を定年退職した。毎朝、柴犬のコタロウと散歩する。野球（阪神）と庭いじりが好き。気さくで、冗談を言う。"
+   },
+   "goal_en": "A retired man sits down on your bench with his shiba, Kotaro. Chat about anything.",
+   "patterns": [
+    "ga-suki",
+    "itsu-kara",
+    "te-linking",
+    "to-omoimasu",
+    "kara-because"
+   ],
+   "produce": [],
+   "recognize": [
+    "触ってもいいですよ。かみませんから",
+    "毎朝ここを歩いてるんです"
+   ],
+   "opening": "おはようございます。となり、いいですか。こいつ、コタロウっていうんです。",
+   "flow": [
+    "his dog, pets you have or had",
+    "mornings, walking, what you do to relax",
+    "retirement and work",
+    "baseball and sports",
+    "he heads home"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
+  },
+  {
+   "id": "free-language-exchange",
+   "order": 60,
+   "type": "free",
+   "stage": 1,
+   "title": "言語交換",
+   "title_en": "Free chat: a language-exchange partner from Fukuoka",
+   "place": "オンラインのビデオ通話",
+   "partner": {
+    "role": "言語交換のパートナー",
+    "gender": "male",
+    "persona": "二十一歳の大学生。福岡に住んでいて、英語を勉強している。ラーメンとゲームと音楽が好き。少しはずかしがりだけど、話すと楽しい人。"
+   },
+   "goal_en": "Your language-exchange partner is a college student in Fukuoka learning English. Chat about anything.",
+   "patterns": [
+    "ga-suki",
+    "kara-because",
+    "kedo-but",
+    "yori-no-hou-ga",
+    "to-omoimasu"
+   ],
+   "produce": [],
+   "recognize": [
+    "聞こえますか",
+    "英語は難しいです。日本語はどうですか"
+   ],
+   "opening": "もしもし、聞こえますか。こんにちは！今日もよろしくお願いします。",
+   "flow": [
+    "how your week went",
+    "studying languages, what's hard",
+    "food, games, music, movies",
+    "his city and yours",
+    "next time; bye"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
+  },
+  {
+   "id": "free-mountain-hut",
+   "order": 61,
+   "type": "free",
+   "stage": 1,
+   "title": "山小屋で",
+   "title_en": "Free chat: a hiker at a mountain hut",
+   "place": "富士山の山小屋、夕ごはんの後",
+   "partner": {
+    "role": "同じテーブルの登山者",
+    "gender": "male",
+    "persona": "五十代。富士山に登るのは十回目。山と星と写真が好き。落ち着いていて、山の話になると止まらない。"
+   },
+   "goal_en": "A man on his tenth Mt. Fuji climb shares your table at the hut after dinner. Chat about anything.",
+   "patterns": [
+    "ta-koto-ga-aru",
+    "past-mashita",
+    "tara",
+    "kara-because",
+    "te-linking"
+   ],
+   "produce": [],
+   "recognize": [
+    "明日は何時に出発しますか",
+    "ご来光、見たことありますか"
+   ],
+   "opening": "お疲れさまです。今日は大変でしたね。どこから登ってきたんですか。",
+   "flow": [
+    "today's climb, how tired you are",
+    "tomorrow's plan; seeing the sunrise",
+    "mountains, hiking, the outdoors where you live",
+    "other places worth visiting in Japan",
+    "early night"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
+  },
+  {
+   "id": "free-real-lately",
+   "order": 62,
+   "type": "free",
+   "real": true,
+   "stage": 1,
+   "title": "最近どう？",
+   "title_en": "Real chat: how your week is going",
+   "place": "",
+   "partner": {
+    "role": "会話の相手",
+    "gender": "female",
+    "persona": "やさしくて好奇心がある会話の相手。"
+   },
+   "goal_en": "No roleplay. Just you, talking about your real week.",
+   "patterns": [
+    "past-mashita",
+    "te-linking",
+    "kara-because",
+    "tsumori",
+    "to-omoimasu"
+   ],
+   "produce": [],
+   "recognize": [],
+   "opening": "こんにちは。最近、どうですか。",
+   "flow": [
+    "what you did today or this week",
+    "work or what keeps you busy",
+    "something fun, something tiring",
+    "plans for the weekend"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
+  },
+  {
+   "id": "free-real-trip",
+   "order": 63,
+   "type": "free",
+   "real": true,
+   "stage": 1,
+   "title": "日本旅行の計画",
+   "title_en": "Real chat: your actual Japan trip plans",
+   "place": "",
+   "partner": {
+    "role": "会話の相手",
+    "gender": "male",
+    "persona": "日本のことをよく知っている、気さくな会話の相手。"
+   },
+   "goal_en": "No roleplay. Talk about your real trip to Japan and what you want to do there.",
+   "patterns": [
+    "ni-ikitai",
+    "tai-desu",
+    "tsumori",
+    "tara",
+    "yori-no-hou-ga"
+   ],
+   "produce": [],
+   "recognize": [],
+   "opening": "こんにちは。日本に行く予定があるんですよね。いつごろ行きたいですか。",
+   "flow": [
+    "when, how long, who with",
+    "places you want to see, and why",
+    "food you want to try",
+    "what you're nervous or excited about",
+    "what you've been doing to get ready"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
+  },
+  {
+   "id": "free-real-open",
+   "order": 64,
+   "type": "free",
+   "real": true,
+   "stage": 1,
+   "title": "何でも話そう",
+   "title_en": "Real chat: you pick the topic",
+   "place": "",
+   "partner": {
+    "role": "会話の相手",
+    "gender": "female",
+    "persona": "聞き上手で、何の話にも興味を持つ会話の相手。"
+   },
+   "goal_en": "No roleplay. Talk about whatever you want; the topic is yours.",
+   "patterns": [
+    "ga-suki",
+    "kara-because",
+    "kedo-but",
+    "to-omoimasu",
+    "ta-koto-ga-aru"
+   ],
+   "produce": [],
+   "recognize": [],
+   "opening": "こんにちは。今日は何の話をしましょうか。",
+   "flow": [
+    "the learner picks the topic; if they can't decide, offer two choices from their hobbies, food, or something they did recently"
+   ],
+   "twists": [],
+   "smalltalk": [],
+   "reviews_from": []
   }
  ]
 }

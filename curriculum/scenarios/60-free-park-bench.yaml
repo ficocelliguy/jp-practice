@@ -1,0 +1,27 @@
+id: free-park-bench
+type: free
+stage: 1
+title: 公園のベンチで
+title_en: "Free chat: a man walking his shiba in the park"
+place: 大阪の公園のベンチ、朝
+partner:
+  role: 犬の散歩をしている男性
+  gender: male
+  persona: 六十代。去年、会社を定年退職した。毎朝、柴犬のコタロウと散歩する。野球（阪神）と庭いじりが好き。気さくで、冗談を言う。
+goal_en: A retired man sits down on your bench with his shiba, Kotaro. Chat about anything.
+
+patterns: [ga-suki, itsu-kara, te-linking, to-omoimasu, kara-because]
+produce: []
+recognize:
+  - 触ってもいいですよ。かみませんから
+  - 毎朝ここを歩いてるんです
+opening: おはようございます。となり、いいですか。こいつ、コタロウっていうんです。
+flow:
+  - his dog, pets you have or had
+  - mornings, walking, what you do to relax
+  - retirement and work
+  - baseball and sports
+  - he heads home
+twists: []
+smalltalk: []
+reviews_from: []

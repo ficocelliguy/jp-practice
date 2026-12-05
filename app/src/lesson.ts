@@ -18,7 +18,7 @@ export interface FormTarget {
 export interface LessonPlan {
   kind: "scene" | "workshop";
   sceneId: string; // "workshop" for a word workshop
-  tier: 1 | 2 | 3;
+  tier: 0 | 1 | 2 | 3;
   twist: number;
   warmup: PlanItem[];
   cameos: PlanItem[];
@@ -116,7 +116,7 @@ export const formOfId = (id: string) => (/^f:.+#(\w+)$/.exec(id)?.[1] ?? "");
 
 // ---------- lesson card ----------
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const TIER_NAME = { 1: "guided", 2: "natural", 3: "real" } as const;
+const TIER_NAME = { 0: "first steps", 1: "guided", 2: "natural", 3: "real" } as const;
 
 export class LessonCard {
   private sceneSel = $<HTMLSelectElement>("scene-select");
@@ -143,7 +143,9 @@ export class LessonCard {
       ...(workshop
         ? ["Word workshop: ", ...jaList(plan.words.map((w) => w.word)), ". Uses, memory hooks, then a short chat."]
         : s
-          ? [`${s.type === "chat" ? "Chat" : "Scene"}: ${s.title_en}. ${s.goal_en}`]
+          ? s.type === "free"
+            ? [`${s.title_en}. ${s.goal_en}`]
+            : [`${s.type === "chat" ? "Chat" : "Scene"}: ${s.title_en}. ${s.goal_en}`]
           : []),
     );
     const review = [...plan.warmup, ...plan.cameos];
@@ -151,21 +153,29 @@ export class LessonCard {
     const add = (parts: (Node | string)[]) => reviewParts.push(...(reviewParts.length ? [" "] : []), ...parts);
     if (plan.reason) add([plan.reason]);
     if (review.length) add(["Review: ", ...jaList(review.map((w) => w.word))]);
+    if (!workshop && plan.words.length) add(["Words: ", ...jaList(plan.words.map((w) => w.word))]);
     if (plan.forms.length) add(["Forms: ", ...jaList(plan.forms.map((f) => `${f.word}·${formName(f.form)}`))]);
     $("lesson-review").replaceChildren(...reviewParts);
 
     const label = (x: SceneInfo) => {
       const mark = x.tierReached ? ` ${"★".repeat(x.tierReached)}` : x.runs ? " ·" : "";
-      return `${x.type === "chat" ? "💬 " : ""}${x.title} (${x.title_en})${mark}`;
+      return `${x.type === "chat" ? "💬 " : ""}${x.title} (${x.title_en.replace(/^(Free|Real) chat: /, "")})${mark}`;
     };
+    // Free chats get their own group at the end (stage -1 is just the key).
     const groups = new Map<number, SceneInfo[]>();
-    for (const x of scenes) (groups.get(x.stage) ?? groups.set(x.stage, []).get(x.stage)!).push(x);
+    for (const x of scenes) {
+      const key = x.type === "free" ? -1 : x.stage;
+      (groups.get(key) ?? groups.set(key, []).get(key)!).push(x);
+    }
+    const free = groups.get(-1);
+    groups.delete(-1);
+    if (free) groups.set(-1, free);
     this.sceneSel.replaceChildren(
       new Option("Auto (recommended)", ""),
       new Option("📝 Word workshop (no roleplay)", WORKSHOP),
       ...[...groups].map(([stage, list]) => {
         const g = document.createElement("optgroup");
-        g.label = `Stage ${stage}`;
+        g.label = stage === -1 ? "Free chats (your review words)" : `Stage ${stage}`;
         g.append(...list.map((x) => new Option(label(x), x.id)));
         return g;
       }),

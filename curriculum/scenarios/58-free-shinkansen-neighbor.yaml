@@ -1,0 +1,27 @@
+id: free-shinkansen-neighbor
+type: free                  # free chat: no task, no fixed words; review words are picked per session
+stage: 1
+title: 新幹線の隣の席
+title_en: "Free chat: the woman in the next seat on the shinkansen"
+place: 東京から金沢へ行く新幹線の中
+partner:
+  role: 隣の席の女性
+  gender: female
+  persona: 七十代。金沢に住んでいて、東京の孫に会った帰り。元小学校の先生で、ゆっくり、やさしく話す。話すのが好きで、みかんをくれる。
+goal_en: The woman beside you is a retired teacher from Kanazawa heading home after visiting her grandkids. Chat about anything.
+
+patterns: [kara-kimashita, ga-suki, wa-dou-deshita-ka, te-linking, kara-because]
+produce: []
+recognize:
+  - みかん、どうぞ
+  - どちらまで行かれるんですか
+opening: すみません、この席、よろしいですか。…どちらからですか。
+flow:
+  - where you're from and where you're going
+  - her grandkids, your family
+  - what you've seen in Japan, what you want to see in Kanazawa
+  - food you like, food she recommends
+  - she gets off first and says goodbye
+twists: []
+smalltalk: []
+reviews_from: []

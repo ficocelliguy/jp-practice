@@ -1,14 +1,14 @@
 // pickLesson: which scene or workshop comes next, at what tier, with which review words.
 import { beforeEach, describe, expect, it } from "vitest";
 import { TestD1, asD1 } from "./helpers/d1";
-import { SCENES, pickLesson } from "../worker/src/lesson";
+import { SCENES, mixKinds, pickLesson, type FitPicker } from "../worker/src/lesson";
 
 const TODAY = "2026-12-03";
 let db: TestD1;
 beforeEach(() => {
   db = new TestD1();
 });
-const pick = (opts: { sceneId?: string; tier?: number; exclude?: string } = {}) => pickLesson(asD1(db), { today: TODAY, ...opts });
+const pick = (opts: { sceneId?: string; tier?: number; exclude?: string; fit?: FitPicker } = {}) => pickLesson(asD1(db), { today: TODAY, ...opts });
 /** A scene run `runs` times, the last on `day`, with a session row. */
 const ran = (sceneId: string, day: string, runs = 1, tier = 0) => {
   db.addProgress(sceneId, tier, runs, day);
@@ -27,6 +27,13 @@ describe("pickLesson: which scene", () => {
     const cafe = SCENES.find((s) => s.id === "cafe")!;
     expect(p.twist).toBeGreaterThanOrEqual(0);
     expect(p.twist).toBeLessThan(cafe.twists.length);
+  });
+
+  it("tier 0 only when asked for: it runs without a twist, and the next auto pick goes to tier 1", async () => {
+    const p = await pick({ sceneId: "cafe", tier: 0 });
+    expect(p).toMatchObject({ sceneId: "cafe", tier: 0, twist: -1 });
+    ran("cafe", "2026-12-01", 1, 0);
+    expect(await pick({ sceneId: "cafe" })).toMatchObject({ sceneId: "cafe", tier: 1 });
   });
 
   it("an unknown requested scene falls back to the picker", async () => {
@@ -60,6 +67,47 @@ describe("pickLesson: which scene", () => {
     expect(p.reason).toMatch(/Small-talk/);
   });
 
+  it("the next chat slot after a structured chat is a free chat with review words", async () => {
+    ran("self-intro", "2026-11-29", 1, 2);
+    db.addSession("s-workshop", "workshop", "2026-11-30T10:00:00Z"); // keeps the one-in-four workshop away
+    ran("konbini", "2026-12-01", 2, 2);
+    ran("cafe", "2026-12-02", 2, 2);
+    db.addItem({ id: "水|みず", familiarity: 5 });
+    db.addItem({ id: "食べる|たべる", familiarity: 60 });
+    db.addItem({ id: "高い|たかい", hard: 1, familiarity: 50 });
+    const p = await pick();
+    expect(SCENES.find((s) => s.id === p.sceneId)?.type).toBe("free");
+    expect(p.reason).toMatch(/Free chat/);
+    expect(p).toMatchObject({ warmup: [], cameos: [], twist: -1 });
+    // Hard first, then least familiar; a short pile is topped up with useful new words.
+    expect(p.words.slice(0, 3).map((w) => w.word)).toEqual(["高い", "水", "食べる"]);
+    expect(p.words.length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("free chats aren't replays; the next one is the one run longest ago", async () => {
+    const free = SCENES.filter((s) => s.type === "free");
+    free.forEach((s, i) => db.addProgress(s.id, 1, 1, i === 0 ? "2026-11-20" : `2026-11-${10 + i}`));
+    ran("self-intro", "2026-11-28", 1, 2);
+    db.addSession("s-workshop", "workshop", "2026-11-30T10:00:00Z");
+    ran("konbini", "2026-12-01", 2, 2);
+    const first = await pick();
+    expect(SCENES.find((s) => s.id === first.sceneId)?.type).toBe("scene");
+    ran("cafe", "2026-12-02", 2, 2);
+    expect((await pick()).sceneId).toBe(free[1].id);
+  });
+
+  it("once every structured chat has run, chat slots still alternate, rotating the structured ones", async () => {
+    const chats = SCENES.filter((s) => s.type === "chat");
+    chats.forEach((s, i) => db.addProgress(s.id, 3, 1, `2026-10-${String(10 + i).padStart(2, "0")}`));
+    db.addSession("s-free", "free-real-open", "2026-11-29T10:00:00Z");
+    db.addSession("s-workshop", "workshop", "2026-11-30T10:00:00Z");
+    ran("konbini", "2026-12-01", 2, 2);
+    ran("cafe", "2026-12-02", 2, 2);
+    const p = await pick();
+    expect(p.sceneId).toBe(chats[0].id);
+    expect(p.reason).toMatch(/again/);
+  });
+
   it("a replayed scene's tier follows the tier reached", async () => {
     db.addProgress("konbini", 2, 3, "2026-11-01");
     expect((await pick({ sceneId: "konbini" })).tier).toBe(3);
@@ -67,17 +115,44 @@ describe("pickLesson: which scene", () => {
 });
 
 describe("pickLesson: review words", () => {
-  it("due words fill the warm-up then cameos: hard first, then least familiar", async () => {
-    db.addItem({ id: "a|a", hard: 1, familiarity: 20 });
+  const addPile = () => {
+    db.addItem({ id: "a|a", hard: 1, familiarity: 20, due: "2026-12-20" }); // hard: a candidate even when not due
     db.addItem({ id: "b|b", familiarity: 30 });
     db.addItem({ id: "c|c", familiarity: 10 });
-    db.addItem({ id: "d|d", familiarity: 50 });
-    db.addItem({ id: "later|later", due: "2026-12-20" });
+    db.addItem({ id: "later|later", due: "2026-12-20" }); // neither due nor hard
     db.addItem({ id: "f:食べる|たべる#te", kind: "form" });
     db.addItem({ id: "袋|ふくろ", familiarity: 5 }); // the scene's own word: already a target
-    const p = await pick({ sceneId: "konbini" });
-    expect(p.warmup.map((w) => w.id)).toEqual(["a|a", "c|c", "b|b"]);
-    expect(p.cameos.map((w) => w.id)).toEqual(["d|d"]);
+  };
+
+  it("the fit picker sees due and hard words, hard first, and its picks become the review words", async () => {
+    addPile();
+    let seen: string[] = [];
+    const p = await pick({
+      sceneId: "konbini",
+      fit: async (scene, cands) => {
+        seen = cands.map((c) => c.id);
+        expect(scene.id).toBe("konbini");
+        return ["c|c", "nope", "c|c", "a|a", "b|b", "x"];
+      },
+    });
+    expect(seen).toEqual(["a|a", "c|c", "b|b"]);
+    expect(p.warmup.map((w) => w.id)).toEqual(["c|c", "a|a", "b|b"]);
+    expect(p.cameos).toEqual([]);
+  });
+
+  it("the picker can choose none", async () => {
+    addPile();
+    const p = await pick({ sceneId: "konbini", fit: async () => [] });
+    expect(p.warmup).toEqual([]);
+  });
+
+  it("without a picker, or when it fails, words that appear in the scene's text fit", async () => {
+    addPile();
+    db.addItem({ id: "箸|はし", familiarity: 50 }); // konbini: 「お箸はお付けしますか」
+    db.addItem({ id: "持つ|もつ", familiarity: 60 }); // verb stem 持 in 「お持ちですか」
+    expect((await pick({ sceneId: "konbini" })).warmup.map((w) => w.id)).toEqual(["箸|はし", "持つ|もつ"]);
+    const failing = await pick({ sceneId: "konbini", fit: async () => Promise.reject(new Error("down")) });
+    expect(failing.warmup.map((w) => w.id)).toEqual(["箸|はし", "持つ|もつ"]);
   });
 
   it("plans at most one form at tier 1, two otherwise", async () => {
@@ -145,5 +220,20 @@ describe("pickLesson: word workshops", () => {
     expect(p.kind).toBe("workshop");
     expect(p.words.length).toBeGreaterThanOrEqual(3);
     expect(p.words.every((w) => w.why?.startsWith("coming up in") || w.why === "useful verb/adjective")).toBe(true);
+  });
+});
+
+describe("mixKinds", () => {
+  const w = (word: string, reading: string) => ({ word, reading });
+  const verbs = [w("食べる", "たべる"), w("飲む", "のむ"), w("高い", "たかい"), w("行く", "いく")];
+  const nouns = [w("水", "みず"), w("駅", "えき")];
+  it("keeps verbs/adjectives to about half, in order", () => {
+    expect(mixKinds([], [...verbs, ...nouns], 4).map((x) => x.word)).toEqual(["食べる", "飲む", "水", "駅"]);
+  });
+  it("fills from the other kind when one runs out", () => {
+    expect(mixKinds([], verbs, 3).map((x) => x.word)).toEqual(["食べる", "飲む", "高い"]);
+  });
+  it("counts the words already chosen", () => {
+    expect(mixKinds([nouns[0], nouns[1]], verbs, 4).map((x) => x.word)).toEqual(["水", "駅", "食べる", "飲む"]);
   });
 });

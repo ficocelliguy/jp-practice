@@ -1,0 +1,22 @@
+id: free-real-open
+type: free
+real: true
+stage: 1
+title: 何でも話そう
+title_en: "Real chat: you pick the topic"
+place: ""
+partner:
+  role: 会話の相手
+  gender: female
+  persona: 聞き上手で、何の話にも興味を持つ会話の相手。
+goal_en: No roleplay. Talk about whatever you want; the topic is yours.
+
+patterns: [ga-suki, kara-because, kedo-but, to-omoimasu, ta-koto-ga-aru]
+produce: []
+recognize: []
+opening: こんにちは。今日は何の話をしましょうか。
+flow:
+  - "the learner picks the topic; if they can't decide, offer two choices from their hobbies, food, or something they did recently"
+twists: []
+smalltalk: []
+reviews_from: []

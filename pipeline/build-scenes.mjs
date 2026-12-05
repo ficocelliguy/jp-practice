@@ -28,6 +28,7 @@ const scenes = files.map((f, order) => {
     id: s.id,
     order,
     type: s.type,
+    ...(s.real ? { real: true } : {}),
     stage: s.stage,
     title: s.title,
     title_en: s.title_en,

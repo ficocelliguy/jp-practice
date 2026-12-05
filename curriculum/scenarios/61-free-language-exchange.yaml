@@ -1,0 +1,27 @@
+id: free-language-exchange
+type: free
+stage: 1
+title: 言語交換
+title_en: "Free chat: a language-exchange partner from Fukuoka"
+place: オンラインのビデオ通話
+partner:
+  role: 言語交換のパートナー
+  gender: male
+  persona: 二十一歳の大学生。福岡に住んでいて、英語を勉強している。ラーメンとゲームと音楽が好き。少しはずかしがりだけど、話すと楽しい人。
+goal_en: Your language-exchange partner is a college student in Fukuoka learning English. Chat about anything.
+
+patterns: [ga-suki, kara-because, kedo-but, yori-no-hou-ga, to-omoimasu]
+produce: []
+recognize:
+  - 聞こえますか
+  - 英語は難しいです。日本語はどうですか
+opening: もしもし、聞こえますか。こんにちは！今日もよろしくお願いします。
+flow:
+  - how your week went
+  - studying languages, what's hard
+  - food, games, music, movies
+  - his city and yours
+  - next time; bye
+twists: []
+smalltalk: []
+reviews_from: []

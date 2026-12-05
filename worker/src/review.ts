@@ -107,7 +107,8 @@ function targetsFor(plan: LessonPlan): Target[] {
     return out;
   }
   const s = getScene(plan.sceneId)!;
-  for (const w of s.produce) add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: false });
+  // A free chat's words are the plan's (picked from the review pile), not the scene's.
+  for (const w of s.type === "free" ? plan.words : s.produce) add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: false });
   for (const w of [...plan.warmup, ...plan.cameos])
     add({ id: w.id, kind: "produce", text: w.word, reading: w.reading, gloss: w.gloss, hook: w.hook, review: true });
   for (const id of s.patterns) {
@@ -307,7 +308,7 @@ export async function saveReview(
   const history = prev ? [...(JSON.parse(prev.transcript_json) as Turn[]), ...s.history] : s.history;
   const learnerTurns = (prev?.turns ?? 0) + s.learnerTurns;
   const scene = plan.kind === "workshop" ? null : getScene(plan.sceneId)!;
-  const produceTargets = scene ? scene.produce : plan.words;
+  const produceTargets = scene && scene.type !== "free" ? scene.produce : plan.words;
   const targets = targetsFor(plan);
   // 2. Schedule. Only outcomes for known targets count; recognize outcomes only for recognize targets.
   const byId = new Map(targets.map((t) => [t.id, t]));

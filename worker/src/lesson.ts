@@ -9,7 +9,9 @@ import { VOCAB, classOf, entryOf, formLabel, formTarget, formsFor, isVerb, pickF
 export interface Scene {
   id: string;
   order: number;
-  type: string; // scene | chat
+  type: string; // scene | chat | free
+  /** free chats: no roleplay, the learner talks as themselves */
+  real?: boolean;
   stage: number;
   title: string;
   title_en: string;
@@ -40,14 +42,15 @@ export const getScene = (id: string) => sceneById.get(id);
 /** sceneId of a word workshop: there's no scene, the teacher leads (CURRICULUM.md §3b). */
 export const WORKSHOP = "workshop";
 
-/** "## 1" … "## 3" sections of prompts/tiers.md. */
+/** "## 0" … "## 3" sections of prompts/tiers.md. */
 const TIER_TEXT: Record<number, string> = {};
 for (const part of tiersPrompt.split(/^## /m).slice(1)) {
   const nl = part.indexOf("\n");
   TIER_TEXT[Number(part.slice(0, nl).trim())] = part.slice(nl + 1).trim();
 }
 
-export type Tier = 1 | 2 | 3;
+/** 0 = first steps (yes/no only): never picked automatically, only when asked for (prompts/tiers.md). */
+export type Tier = 0 | 1 | 2 | 3;
 export interface PlanItem {
   id: string;
   word: string;
@@ -66,7 +69,7 @@ export interface LessonPlan {
   cameos: PlanItem[];
   /** verb/adjective forms to draw out (CURRICULUM.md §3a) */
   forms: FormTarget[];
-  /** workshop words (3–5) */
+  /** workshop words (3–5), or a free chat's review words (up to 6) */
   words: PlanItem[];
   reason: string; // why the picker chose this, shown in the app
 }
@@ -104,7 +107,7 @@ export function parsePlan(raw: unknown): LessonPlan | null {
   }
   const scene = typeof r.sceneId === "string" ? getScene(r.sceneId) : undefined;
   if (!scene) return null;
-  const tier = ([1, 2, 3] as const).find((t) => t === r.tier) ?? 2;
+  const tier = ([0, 1, 2, 3] as const).find((t) => t === r.tier) ?? 2;
   const twist = Number.isInteger(r.twist) && r.twist! >= 0 && r.twist! < scene.twists.length ? r.twist! : -1;
   return {
     kind: "scene",
@@ -114,7 +117,7 @@ export function parsePlan(raw: unknown): LessonPlan | null {
     warmup: parseItems(r.warmup),
     cameos: parseItems(r.cameos),
     forms: parseForms(r.forms),
-    words: [],
+    words: scene.type === "free" ? parseItems(r.words, FREE_WORDS) : [],
     reason: clip(r.reason, 200),
   };
 }
@@ -135,6 +138,7 @@ function formLines(forms: FormTarget[]): string[] {
 export function lessonBlock(plan: LessonPlan): string {
   if (plan.kind === "workshop") return workshopBlock(plan);
   const s = getScene(plan.sceneId)!;
+  if (s.type === "free") return freeBlock(plan, s);
   const lines = [
     "## Lesson",
     `Scene: ${s.title} (${s.title_en}). Place: ${s.place}.`,
@@ -149,16 +153,58 @@ export function lessonBlock(plan: LessonPlan): string {
   lines.push(`Flow: ${s.flow.join(" → ")}`, `Opening line (adapt freely): ${s.opening}`, "", TIER_TEXT[plan.tier] ?? "");
   if (plan.tier === 3 && plan.twist >= 0) lines.push(`Twist: ${s.twists[plan.twist]}`);
   if (plan.tier >= 2 && s.smalltalk.length) lines.push(`Small-talk questions to choose from: ${s.smalltalk.join(" / ")}`);
-  lines.push("", "Patterns to draw out (the learner should get to use these):");
-  for (const id of s.patterns) {
-    const p = PATTERNS[id];
-    if (p) lines.push(`- ${p.frame}: ${p.en}. e.g. ${p.example}${p.rung ? ` (sentence-building step ${p.rung})` : ""}`);
-  }
+  lines.push("", "Patterns to draw out (the learner should get to use these):", ...patternLines(s));
   lines.push("", "Produce words (the learner should say these):", ...s.produce.map((w) => `- ${fmtItem({ ...w, hook: "" })}`));
   lines.push("", "Recognize phrases (the partner says these; the learner only needs to understand):", ...s.recognize.map((r) => `- ${r}`));
   lines.push(...formLines(plan.forms));
-  if (plan.warmup.length) lines.push("", "Warm-up words (review; bring these back first):", ...plan.warmup.map((w) => `- ${fmtItem(w)}`));
+  if (plan.warmup.length) lines.push("", "Review words (picked because they fit this scene; the learner says each one, or hears the partner use it and has to understand it):", ...plan.warmup.map((w) => `- ${fmtItem(w)}`));
   if (plan.cameos.length) lines.push("", "Cameo words (review; only if natural):", ...plan.cameos.map((w) => `- ${fmtItem({ ...w, hook: "" })}`));
+  return lines.join("\n");
+}
+
+function patternLines(s: Scene): string[] {
+  const out: string[] = [];
+  for (const id of s.patterns) {
+    const p = PATTERNS[id];
+    if (p) out.push(`- ${p.frame}: ${p.en}. e.g. ${p.example}${p.rung ? ` (sentence-building step ${p.rung})` : ""}`);
+  }
+  return out;
+}
+
+/** A free chat: no task, no fixed words; the words are the learner's review pile (CURRICULUM.md §3c). */
+function freeBlock(plan: LessonPlan, s: Scene): string {
+  const lines = ["## Lesson", `${s.title}: ${s.title_en}.`];
+  if (s.real) {
+    lines.push(
+      "No roleplay and no invented setting: the learner is talking as themselves about their real life. The partner is a friendly conversation partner with no made-up backstory: it reacts, shares opinions and what it knows about Japan, and asks follow-ups, but doesn't invent a personal life for itself, and never invents facts about the learner (ask instead).",
+      `Partner: ${s.partner.persona}`,
+    );
+  } else {
+    lines.push(
+      `Place: ${s.place}.`,
+      `Partner: ${s.partner.role}. ${s.partner.persona}`,
+      "The partner shares things about their own life too, so it feels like a chat, not an interview.",
+    );
+  }
+  lines.push(
+    `What the learner was told: ${s.goal_en}`,
+    "This is a free conversation, not a task: there's nothing to buy or finish. Follow the learner's lead; when they bring something up, go with it, and when a topic runs dry, move to a new one.",
+    `Topic ideas (use any, or none): ${s.flow.join(" / ")}`,
+    `Opening line (adapt freely): ${s.opening}`,
+    "Ending: after about ten to twelve learner turns, once the words below have had their chance, the partner wraps up naturally and says goodbye; end that reply as for [WRAPUP].",
+    "",
+    TIER_TEXT[plan.tier] ?? "",
+  );
+  const patterns = patternLines(s);
+  if (patterns.length) lines.push("", "Patterns to draw out if the conversation allows:", ...patterns);
+  if (plan.words.length)
+    lines.push(
+      "",
+      "Words to reinforce (review words the learner is working on): steer topics so the learner has a natural reason to say each one. Never name the words or quiz them. If the learner reaches for one and can't find it, the partner rephrases first; then the teacher may hint, with the memory hook in English if one is listed:",
+      ...plan.words.map((w) => `- ${fmtItem(w)}`),
+    );
+  if (s.recognize.length) lines.push("", "Phrases the partner might say (the learner only needs to understand):", ...s.recognize.map((r) => `- ${r}`));
+  lines.push(...formLines(plan.forms));
   return lines.join("\n");
 }
 
@@ -243,10 +289,37 @@ const firstTier = (s: Scene): Tier => (s.stage <= 1 ? 2 : 1);
 export const FAIL_EVENTS = ["corrected_significant", "failed_repeat", "asked", "misunderstood"];
 const HARD_PILE = 8; // more hard words than this → a workshop moves up (§7)
 const WORKSHOP_SIZE = 4;
+const FREE_WORDS = 6;
+const FIT_CANDIDATES = 15;
+
+/** Picks the review words that would come up naturally in a scene: candidate ids, best first, at most 3. */
+export type FitPicker = (scene: Scene, candidates: PlanItem[]) => Promise<string[]>;
+
+/** The scene's Japanese text, for sceneFit (flow is English notes). */
+const sceneText = (s: Scene) => [s.place, s.partner.persona, s.opening, ...s.recognize, ...s.twists, ...s.smalltalk].join(" ");
+
+/**
+ * Fallback fit check: a word fits when it (or, for a verb or adjective, its stem) appears in the scene's text,
+ * or it's a target word of a scene this one reviews from. Keeps the candidates' order (most urgent first).
+ */
+export function sceneFit(scene: Scene, candidates: PlanItem[]): string[] {
+  const text = sceneText(scene);
+  const related = new Set(scene.reviews_from.flatMap((id) => getScene(id)?.produce.map((w) => w.id) ?? []));
+  return candidates
+    .filter((c) => {
+      if (related.has(c.id)) return true;
+      if (!/[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u.test(c.word)) return false;
+      if (text.includes(c.word)) return true;
+      const stem = classOf(c.word, c.reading) ? c.word.slice(0, -1) : "";
+      return /\p{Script=Han}/u.test(stem) && text.includes(stem);
+    })
+    .map((c) => c.id)
+    .slice(0, 3);
+}
 
 export async function pickLesson(
   db: D1Database,
-  opts: { sceneId?: string; tier?: number; today: string; exclude?: string },
+  opts: { sceneId?: string; tier?: number; today: string; exclude?: string; fit?: FitPicker },
 ): Promise<LessonPlan> {
   const progress = new Map(
     (await db.prepare("SELECT scene_id, tier_reached, runs, last_run FROM scene_progress").all<ProgressRow>()).results.map((r) => [
@@ -299,7 +372,7 @@ export async function pickLesson(
     const replay = candidates
       .filter((s) => {
         const p = progress.get(s.id);
-        return p?.runs && p.tier_reached < 3 && p.last_run !== opts.today;
+        return s.type !== "free" && p?.runs && p.tier_reached < 3 && p.last_run !== opts.today;
       })
       .sort((a, b) => (progress.get(a.id)!.last_run ?? "").localeCompare(progress.get(b.id)!.last_run ?? ""))[0];
     // Small talk is woven in: a chat when the last two sessions were both roleplay scenes.
@@ -307,12 +380,29 @@ export async function pickLesson(
     const nextChat = unrun.find((s) => s.type === "chat" && s.stage <= Math.max(stage, 1));
     // Lowest stage first, so scenes added later to an earlier stage aren't queued behind stage 4.
     const nextScene = unrun.find((s) => s.type === "scene" && s.stage === stage);
+    const leastRecent = (type: string) =>
+      candidates
+        .filter((s) => s.type === type && progress.get(s.id)?.last_run !== opts.today)
+        .sort((a, b) => (progress.get(a.id)?.last_run ?? "").localeCompare(progress.get(b.id)?.last_run ?? ""))[0];
+    // Structured chats: the next new one, or once those are used up, the one run longest ago, so they rotate.
+    const slotChat = nextChat ?? leastRecent("chat");
+    // Free chats (§3c): never-run ones first, then the one run longest ago. Chat slots alternate between
+    // structured and free chats.
+    const nextFree = leastRecent("free");
+    let lastChatType: string | undefined;
+    if (chatDue && slotChat && nextFree) {
+      const rows = (await db.prepare("SELECT scene_id FROM sessions ORDER BY ended DESC LIMIT 30").all<{ scene_id: string }>()).results;
+      lastChatType = rows.map((r) => getScene(r.scene_id)?.type).find((t) => t === "chat" || t === "free");
+    }
     if (lastWasNew && replay) {
       scene = replay;
       reason = `Replay (last run ${progress.get(replay.id)!.last_run}).`;
-    } else if (chatDue && nextChat) {
-      scene = nextChat;
-      reason = "Small-talk session (the last two were roleplay scenes).";
+    } else if (chatDue && nextFree && (!slotChat || lastChatType === "chat")) {
+      scene = nextFree;
+      reason = "Free chat with your review words (the last two were roleplay scenes).";
+    } else if (chatDue && slotChat) {
+      scene = slotChat;
+      reason = slotChat === nextChat ? "Small-talk session (the last two were roleplay scenes)." : `Small-talk session, again (last run ${progress.get(slotChat.id)!.last_run}).`;
     } else if (nextScene ?? nextChat) {
       scene = (nextScene ?? nextChat)!;
       reason = progress.size ? "Next new scene." : "First session: placement at tier 2.";
@@ -322,32 +412,99 @@ export async function pickLesson(
     }
   }
   const p = progress.get(scene.id);
-  tier = ([1, 2, 3] as const).find((t) => t === opts.tier) ?? (p?.runs ? (Math.min(3, Math.max(1, p.tier_reached + 1)) as Tier) : firstTier(scene));
+  tier = ([0, 1, 2, 3] as const).find((t) => t === opts.tier) ?? (p?.runs ? (Math.min(3, Math.max(1, p.tier_reached + 1)) as Tier) : firstTier(scene));
   const twist = tier === 3 && scene.twists.length ? Math.floor(Math.random() * scene.twists.length) : -1;
+  if (scene.type === "free") {
+    const words = await freeWords(db, opts.today);
+    const forms = await pickForms(db, opts.today, words, tier <= 1 ? 1 : 2);
+    return { kind: "scene", sceneId: scene.id, tier, twist: -1, warmup: [], cameos: [], forms, words, reason };
+  }
 
-  // Review words: due produce items not already targets in this scene, hard first, most overdue first.
+  // Review words: 2–3 of the words you're working on (due or hard, not already this scene's targets) that fit
+  // the scene naturally. opts.fit (a model call) judges the fit; without it, or if it fails, sceneFit's text match.
   const own = new Set(scene.produce.map((w) => w.id));
-  const due = (
+  const candidates = (
     await db
       .prepare(
-        "SELECT id, text, reading, gloss, hook, due, hard FROM items WHERE kind IN ('produce', 'incidental') AND due <= ?1 ORDER BY hard DESC, familiarity ASC, due ASC LIMIT 20",
+        "SELECT id, text, reading, gloss, hook, due, hard FROM items WHERE kind IN ('produce', 'incidental') AND (due <= ?1 OR hard = 1) ORDER BY hard DESC, familiarity ASC, due ASC LIMIT 25",
       )
       .bind(opts.today)
       .all<ItemRow>()
-  ).results.filter((r) => !own.has(r.id));
+  ).results
+    .filter((r) => !own.has(r.id))
+    .slice(0, FIT_CANDIDATES)
+    .map(toItem);
+  let review: PlanItem[] = [];
+  if (candidates.length) {
+    let ids: string[] | null = null;
+    if (opts.fit) ids = await opts.fit(scene, candidates).catch(() => null);
+    ids ??= sceneFit(scene, candidates);
+    review = [...new Set(ids)].flatMap((id) => candidates.filter((c) => c.id === id)).slice(0, 3);
+  }
   // Forms: weak/due ones first, then a new form of one of this scene's verbs or adjectives.
-  const forms = await pickForms(db, opts.today, scene.produce, tier === 1 ? 1 : 2);
+  const forms = await pickForms(db, opts.today, scene.produce, tier <= 1 ? 1 : 2);
   return {
     kind: "scene",
     sceneId: scene.id,
     tier,
     twist,
-    warmup: due.slice(0, 3).map(toItem),
-    cameos: due.slice(3, 7).map(toItem),
+    warmup: review,
+    cameos: [],
     forms,
     words: [],
     reason,
   };
+}
+
+/** Whether a word is a verb or adjective (has forms to practice). */
+const isConj = (i: { word: string; reading: string }) => Boolean(classOf(i.word, i.reading));
+
+/**
+ * Up to n items, in order, after `start`, keeping verbs/adjectives and other words to about half each; if one
+ * kind runs out, the other fills the rest.
+ */
+export function mixKinds<T extends { word: string; reading: string }>(start: T[], items: T[], n: number): T[] {
+  const out = [...start];
+  const half = Math.ceil(n / 2);
+  const count = (conj: boolean) => out.filter((t) => isConj(t) === conj).length;
+  for (const t of items) if (out.length < n && !out.includes(t) && count(isConj(t)) < half) out.push(t);
+  for (const t of items) if (out.length < n && !out.includes(t)) out.push(t);
+  return out;
+}
+
+/** The most useful dictionary words not met yet, verbs/adjectives and other words alternating. */
+function usefulNew(tracked: Set<string>): PlanItem[] {
+  const conj: PlanItem[] = [];
+  const other: PlanItem[] = [];
+  for (const [word, e] of Object.entries(VOCAB)) {
+    if (e[5] !== 1 || tracked.has(e[0])) continue;
+    const list = e[4] ? conj : other;
+    if (list.length < 12) list.push({ id: e[0], word, reading: e[1], gloss: e[2].split(";")[0], hook: e[3] });
+  }
+  return conj.flatMap((c, i) => [c, ...(other[i] ? [other[i]] : [])]).concat(other.slice(conj.length));
+}
+
+/**
+ * A free chat's words (§3c): the review pile, hard first, then due, then least familiar, about half verbs and
+ * adjectives and half other words. A learner with little to review gets the most useful words they haven't
+ * met yet.
+ */
+async function freeWords(db: D1Database, today: string): Promise<PlanItem[]> {
+  const rows = (
+    await db
+      .prepare(
+        `SELECT id, text, reading, gloss, hook, due, hard FROM items WHERE kind IN ('produce', 'incidental')
+         ORDER BY hard DESC, (due <= ?1) DESC, familiarity ASC, due ASC LIMIT 24`,
+      )
+      .bind(today)
+      .all<ItemRow>()
+  ).results;
+  const words = mixKinds([], rows.map(toItem), FREE_WORDS);
+  if (words.length >= 4) return words;
+  const tracked = new Set(
+    (await db.prepare("SELECT id FROM items WHERE kind != 'form'").all<{ id: string }>()).results.map((r) => r.id),
+  );
+  return mixKinds(words, usefulNew(tracked), 4);
 }
 
 /** Words that came out badly in both of the last two sessions. */
@@ -366,8 +523,9 @@ async function failedTwice(db: D1Database, a: string, b: string): Promise<string
 }
 
 /**
- * Workshop words (§3b): hard words first (ones that failed twice running before the rest), then verbs and
- * adjectives from the next scenes you haven't run, then the most useful verbs/adjectives not met yet.
+ * Workshop words (§3b): hard words first (ones that failed twice running before the rest), then words from
+ * the next scenes you haven't run, then the most useful words not met yet; the new ones keep verbs/adjectives
+ * and other words to about half each.
  * Null when there aren't at least 3 words to work on.
  */
 async function workshopPlan(db: D1Database, today: string, reason: string, repeated: string[] = []): Promise<LessonPlan | null> {
@@ -396,25 +554,21 @@ async function workshopPlan(db: D1Database, today: string, reason: string, repea
   const progress = new Set(
     (await db.prepare("SELECT scene_id FROM scene_progress WHERE runs > 0").all<{ scene_id: string }>()).results.map((r) => r.scene_id),
   );
-  const fresh = (word: string, reading: string, why: string): PlanItem | null => {
-    const e = entryOf(word, reading);
-    if (!e || tracked.has(e[0]) || !e[4]) return null;
-    return { id: e[0], word, reading: e[1], gloss: e[2].split(";")[0], hook: e[3], why };
+  const candidates: PlanItem[] = [];
+  const seen = new Set(have);
+  const fresh = (i: PlanItem) => {
+    if (tracked.has(i.id) || seen.has(i.id) || seen.has(i.word)) return;
+    seen.add(i.id).add(i.word);
+    candidates.push(i);
   };
-  for (const s of SCENES.filter((s) => !progress.has(s.id)).slice(0, 4)) {
+  for (const s of SCENES.filter((s) => !progress.has(s.id) && s.type !== "free").slice(0, 4)) {
     for (const w of s.produce) {
-      const i = fresh(w.word, w.reading, `coming up in ${s.title}`);
-      if (i) add(i);
+      const e = entryOf(w.word, w.reading);
+      if (e) fresh({ id: e[0], word: w.word, reading: e[1], gloss: e[2].split(";")[0], hook: e[3], why: `coming up in ${s.title}` });
     }
   }
-  if (words.length < WORKSHOP_SIZE) {
-    for (const [word, e] of Object.entries(VOCAB)) {
-      if (words.length >= WORKSHOP_SIZE) break;
-      if (e[5] !== 1) continue;
-      const i = fresh(word, e[1], "useful verb/adjective");
-      if (i) add(i);
-    }
-  }
+  for (const i of usefulNew(tracked)) fresh({ ...i, why: "useful word" });
+  for (const i of mixKinds(words, candidates, WORKSHOP_SIZE).slice(words.length)) add(i);
   if (words.length < 3) return null;
   const forms = await pickForms(db, today, words, 2);
   return { kind: "workshop", sceneId: WORKSHOP, tier: 2, twist: -1, warmup: [], cameos: [], forms, words, reason };

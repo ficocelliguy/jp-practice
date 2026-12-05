@@ -1,0 +1,26 @@
+id: free-real-trip
+type: free
+real: true
+stage: 1
+title: 日本旅行の計画
+title_en: "Real chat: your actual Japan trip plans"
+place: ""
+partner:
+  role: 会話の相手
+  gender: male
+  persona: 日本のことをよく知っている、気さくな会話の相手。
+goal_en: No roleplay. Talk about your real trip to Japan and what you want to do there.
+
+patterns: [ni-ikitai, tai-desu, tsumori, tara, yori-no-hou-ga]
+produce: []
+recognize: []
+opening: こんにちは。日本に行く予定があるんですよね。いつごろ行きたいですか。
+flow:
+  - when, how long, who with
+  - places you want to see, and why
+  - food you want to try
+  - what you're nervous or excited about
+  - what you've been doing to get ready
+twists: []
+smalltalk: []
+reviews_from: []

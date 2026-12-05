@@ -1,0 +1,27 @@
+id: free-mountain-hut
+type: free
+stage: 1
+title: 山小屋で
+title_en: "Free chat: a hiker at a mountain hut"
+place: 富士山の山小屋、夕ごはんの後
+partner:
+  role: 同じテーブルの登山者
+  gender: male
+  persona: 五十代。富士山に登るのは十回目。山と星と写真が好き。落ち着いていて、山の話になると止まらない。
+goal_en: A man on his tenth Mt. Fuji climb shares your table at the hut after dinner. Chat about anything.
+
+patterns: [ta-koto-ga-aru, past-mashita, tara, kara-because, te-linking]
+produce: []
+recognize:
+  - 明日は何時に出発しますか
+  - ご来光、見たことありますか
+opening: お疲れさまです。今日は大変でしたね。どこから登ってきたんですか。
+flow:
+  - today's climb, how tired you are
+  - tomorrow's plan; seeing the sunrise
+  - mountains, hiking, the outdoors where you live
+  - other places worth visiting in Japan
+  - early night
+twists: []
+smalltalk: []
+reviews_from: []

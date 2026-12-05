@@ -3,7 +3,7 @@
 //   node pipeline/check-scenes.mjs
 //
 // Checks: required fields, unique ids, pattern ids exist, every produce word ('word' or 'word|reading') is in curriculum/vocab/core.json
-// (run build-vocab.mjs first), ≥2 verbs and ≥1 adjective in produce, ≥1 ladder pattern, reviews_from ids exist.
+// (run build-vocab.mjs first), ≥2 verbs and ≥1 adjective in produce (not for free chats), ≥1 ladder pattern, reviews_from ids exist.
 // Prints a summary table and exits non-zero on errors.
 
 import { readFileSync, readdirSync } from "node:fs";
@@ -32,7 +32,10 @@ for (const s of scenes) {
   for (const k of REQUIRED) if (s[k] == null) errors.push(`${where}: missing ${k}`);
   if (ids.has(s.id)) errors.push(`${where}: duplicate id ${s.id}`);
   ids.add(s.id);
-  if (!["scene", "chat"].includes(s.type)) errors.push(`${where}: type must be scene or chat`);
+  if (!["scene", "chat", "free"].includes(s.type)) errors.push(`${where}: type must be scene, chat or free`);
+  // Free chats get their words from the learner's review pile each session, so produce stays empty.
+  const free = s.type === "free";
+  if (free && s.produce?.length) warnings.push(`${where}: free chats pick review words per session; produce is ignored`);
   // An unquoted "label: text" list item parses as a map; it has to be a string.
   for (const k of ["flow", "twists", "smalltalk", "recognize", "produce"])
     (s[k] ?? []).forEach((v, i) => typeof v !== "string" && errors.push(`${where}: ${k}[${i}] isn't a string (quote it): ${JSON.stringify(v)}`));
@@ -50,8 +53,8 @@ for (const s of scenes) {
     return hit;
   });
   const found = words.filter(Boolean);
-  if (found.filter(isVerb).length < 2) warnings.push(`${where}: fewer than 2 verbs in produce`);
-  if (found.filter(isAdj).length < 1) warnings.push(`${where}: no adjective in produce`);
+  if (!free && found.filter(isVerb).length < 2) warnings.push(`${where}: fewer than 2 verbs in produce`);
+  if (!free && found.filter(isAdj).length < 1) warnings.push(`${where}: no adjective in produce`);
   s._n = { produce: s.produce?.length ?? 0, verbs: found.filter(isVerb).length, adjs: found.filter(isAdj).length };
 }
 for (const s of scenes) for (const r of s.reviews_from ?? []) if (!ids.has(r)) errors.push(`${s.file}: reviews_from unknown id ${r}`);

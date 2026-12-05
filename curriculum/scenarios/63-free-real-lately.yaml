@@ -1,0 +1,25 @@
+id: free-real-lately
+type: free
+real: true                  # no roleplay: the learner talks as themselves
+stage: 1
+title: 最近どう？
+title_en: "Real chat: how your week is going"
+place: ""
+partner:
+  role: 会話の相手
+  gender: female
+  persona: やさしくて好奇心がある会話の相手。
+goal_en: No roleplay. Just you, talking about your real week.
+
+patterns: [past-mashita, te-linking, kara-because, tsumori, to-omoimasu]
+produce: []
+recognize: []
+opening: こんにちは。最近、どうですか。
+flow:
+  - what you did today or this week
+  - work or what keeps you busy
+  - something fun, something tiring
+  - plans for the weekend
+twists: []
+smalltalk: []
+reviews_from: []
