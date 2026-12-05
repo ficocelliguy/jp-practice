@@ -57,7 +57,11 @@ interface Settings {
   quickCheck: boolean;
   endQuiz: boolean;
   continuousMic: boolean;
+  theme: Theme;
 }
+type Theme = "dark" | "sakura";
+/** Browser chrome colour (Android status bar) per theme; matches --bg in style.css. */
+const THEME_COLOR: Record<Theme, string> = { dark: "#14161a", sakura: "#120b1f" };
 const DEFAULTS: Settings = {
   passcode: "",
   model: "haiku",
@@ -77,6 +81,7 @@ const DEFAULTS: Settings = {
   quickCheck: true,
   endQuiz: true,
   continuousMic: true,
+  theme: "dark",
 };
 const settings: Settings = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("settings") ?? "{}") };
 const saveSettings = () => localStorage.setItem("settings", JSON.stringify(settings));
@@ -223,7 +228,6 @@ interface MicCycle {
 }
 const micLog: MicCycle[] = JSON.parse(localStorage.getItem("micLog") ?? "[]");
 let cycle: { c: MicCycle; t0: number } | null = null;
-let lastEnd = "";
 function cycleMark(key: "audio" | "sound" | "speech" | "firstText") {
   if (cycle && cycle.c[key] === undefined) cycle.c[key] = Math.round(performance.now() - cycle.t0);
 }
@@ -231,7 +235,6 @@ function cycleEnd() {
   if (!cycle) return;
   const c = cycle.c;
   c.end = Math.round(performance.now() - cycle.t0);
-  lastEnd = `last mic ${(c.end / 1000).toFixed(1)} s${c.error ? `, ${c.error}` : ""}${c.speech === undefined ? ", no speech" : ""}`;
   cycle = null;
 }
 function cycleStart() {
@@ -281,10 +284,9 @@ const listener = new Listener({
   onStage(stage) {
     sttEvent();
     if (stage === "start") {
-      if (cycle) lastEnd = "";
       cycleStart();
     } else cycleMark(stage);
-    micEl.textContent = MIC_STAGE[stage] + (lastEnd ? `  ·  ${lastEnd}` : "");
+    micEl.textContent = MIC_STAGE[stage]; // per-cycle timing stays in the mic log (Copy log), off screen
     // The patience window counts only time the mic could actually hear: restart it once the new
     // recognizer has the mic, so words said during the restart gap don't get the turn cut off.
     if (stage === "audio" && state === "listening" && patienceWait) armPatience(patienceWait);
@@ -305,6 +307,7 @@ const listener = new Listener({
       disarmPatience();
     }
     liveEl.textContent = utterance + text;
+    liveEl.scrollTop = liveEl.scrollHeight; // keep the newest words in view once it outgrows its box
   },
   onFinal(text) {
     sttEvent();
@@ -321,6 +324,7 @@ const listener = new Listener({
     firstSpeechAt ||= lastSpeechAt;
     disarmPatience();
     liveEl.textContent = utterance;
+    liveEl.scrollTop = liveEl.scrollHeight;
     // A continuous recognizer stays open after a phrase, so the patience window starts here, not in onEnd.
     if (listener.continuous && listener.active && utterance.trim()) {
       patienceWait = patienceFor();
@@ -359,13 +363,44 @@ const listener = new Listener({
   },
 });
 
+// ---------- status label ----------
+/** Hard-coded word lookups for the fixed status phrases, so they're tappable without an annotate call. */
+const STATUS_TOKENS: Token[] = [
+  { s: "スタート", r: "", b: "", g: "start", n: "From English \"start\"." },
+  { s: "を", r: "", b: "", g: "(object marker)", n: "Marks what the verb acts on: スタートを押す, press Start." },
+  { s: "押して", r: "おして", b: "押す", g: "press, push", n: "て-form of 押す, used before ください." },
+  { s: "ください", r: "", b: "", g: "please (do)", n: "After a て-form verb it makes a polite request: 押してください, please press." },
+  { s: "聞いて", r: "きいて", b: "聞く", g: "listen; hear", n: "て-form of 聞く. With います it means \"is listening\"." },
+  { s: "話して", r: "はなして", b: "話す", g: "speak, talk", n: "て-form of 話す. With います it means \"is speaking\"." },
+  { s: "います", r: "", b: "いる", g: "is (doing)", n: "て-form + います: an action in progress, like English -ing." },
+  { s: "考え", r: "かんがえ", b: "考える", g: "thinking; thought", n: "Noun from 考える (to think). 考え中: thinking right now." },
+  { s: "採点", r: "さいてん", b: "", g: "grading, scoring", n: "採 (take, pick) + 点 (point, mark)." },
+  { s: "一時停止", r: "いちじていし", b: "", g: "pause", n: "一時 (for a moment) + 停止 (stop). The word on pause buttons." },
+  { s: "中", r: "ちゅう", b: "", g: "in the middle of, -ing", n: "After a noun: that is going on now. 一時停止中: paused; 考え中: thinking." },
+  { s: "再開", r: "さいかい", b: "", g: "resume, restart", n: "再 (again) + 開 (open). Say 再開 to resume the lesson." },
+  { s: "で", r: "", b: "", g: "with, by (means)", n: "Marks how something is done: 「再開」で続ける, continue by saying 再開." },
+  { s: "続ける", r: "つづける", b: "", g: "continue", n: "Plain form; 続けます is the polite form." },
+];
+
+/** Shows a status phrase with its Japanese words tappable (furigana hidden here; the lookup sheet shows it). */
+function setStatusLabel(text: string) {
+  // Tokens in the order they appear, so renderTokens can match them left to right.
+  const found: { at: number; t: Token }[] = [];
+  for (const t of STATUS_TOKENS) {
+    for (let at = text.indexOf(t.s); at >= 0; at = text.indexOf(t.s, at + 1)) found.push({ at, t });
+  }
+  found.sort((a, b) => a.at - b.at);
+  renderTokens(statusLabel, text, found.map((f) => f.t));
+}
+
 // ---------- loop ----------
 function setState(s: State) {
   if (s !== "paused") wakeWords = false;
   state = s;
   statusEl.dataset.state = s;
-  statusLabel.textContent =
-    { idle: "スタートを押してください", listening: feedback ? "Listening for feedback…" : listener.lang === "en-US" ? "Listening (English)…" : "聞いています…", thinking: "考え中…", speaking: "話しています · tap to reply", paused: "一時停止中 · 「再開」で続ける" }[s];
+  setStatusLabel(
+    { idle: "スタートを押してください", listening: feedback ? "Listening for feedback…" : listener.lang === "en-US" ? "Listening (English)…" : "聞いています…", thinking: "考え中…", speaking: "話しています · tap to reply", paused: "一時停止中 · 「再開」で続ける" }[s],
+  );
   startBtn.textContent = s === "idle" ? "Start lesson" : s === "paused" ? "Resume" : "Pause";
   const undoable = s === "idle" && resumable;
   stopBtn.hidden = s === "idle" && !undoable;
@@ -486,8 +521,9 @@ function submitUtterance() {
     addLine(spokeEnglish ? "you-en" : "you", heard);
     return sendTurn("[WRAPUP]", "");
   }
-  if (spokeEnglish) return sendTurn(`[EN] ${heard}`, heard);
+  // Commands first, so "feedback" or "pause" works on an English-listening turn too.
   if (handleCommand(heard)) return;
+  if (spokeEnglish) return sendTurn(`[EN] ${heard}`, heard);
   if (settings.dualAsr && (ENGLISH_TRIGGER.test(heard) || looksLikeEnglish(heard))) return dualTranscribe(heard, recording);
   // No side recording: English the Japanese recognizer mangled gets a retry with the English recognizer.
   if (looksLikeEnglish(heard)) {
@@ -553,31 +589,32 @@ function askForEnglish(prompt: string) {
 /** Local voice commands that never need the model. Only short utterances count as commands. */
 function handleCommand(heard: string): boolean {
   const t = squash(heard);
+  const you = listener.lang === "en-US" ? "you-en" : "you";
   if (EXPLAIN_RE.test(t)) {
     const line = lastJapaneseLine();
     if (!line) return false;
-    addLine("you", heard);
+    addLine(you, heard);
     void sendTurn(`[EXPLAIN] 「${line}」`, "");
     return true;
   }
   if (t.length > 16) return false;
   if (/^(english|englishplease|イングリッシュ|イングリッシュプリーズ|英語モード|えいごモード)$/.test(t)) {
-    addLine("you", heard);
+    addLine(you, heard);
     askForEnglish("Go ahead in English.");
     return true;
   }
   if (FEEDBACK_RE.test(t)) {
-    addLine("you", heard);
+    addLine(you, heard);
     startFeedback();
     return true;
   }
   if (/^(もう一度|もういちど|もう一回|もういっかい|アゲイン|again)(お願いします|おねがいします|ください)?$/.test(t)) {
-    addLine("you", heard);
+    addLine(you, heard);
     replay();
     return true;
   }
   if (/^(ゆっくり|ゆっくりお願いします|ゆっくりおねがいします|もっとゆっくり|slower)$/.test(t)) {
-    addLine("you", heard);
+    addLine(you, heard);
     settings.rate = Math.max(0.6, +(settings.rate - 0.15).toFixed(2));
     speaker.rate = settings.rate;
     saveSettings();
@@ -586,13 +623,13 @@ function handleCommand(heard: string): boolean {
     return true;
   }
   if (PAUSE_RE.test(t)) {
-    addLine("you", heard);
+    addLine(you, heard);
     pause("一時停止しました。「再開」で続けます。");
     listenForResume();
     return true;
   }
   if (/^(次|つぎ|次の場面|つぎのばめん|次へ|next)$/.test(t)) {
-    addLine("you", heard);
+    addLine(you, heard);
     void nextScene();
     return true;
   }
@@ -716,8 +753,11 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
   let streamDone = false;
   let failed = false;
   let endRequested = userContent === "[WRAPUP]";
+  // The model wrote [WRAPUP] itself (the scene's task is done): after this reply, ask it to wrap up properly.
+  let wrapupNext = false;
+  const next = () => (wrapupNext && !endRequested ? void sendTurn("[WRAPUP]", "") : listen());
   speaker.onIdle = () => {
-    if (streamDone && state === "speaking") listen();
+    if (streamDone && state === "speaking") next();
   };
 
   abortCtl = new AbortController();
@@ -772,6 +812,10 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
           englishNext = true;
           return;
         }
+        if (tag === "WRAPUP") {
+          wrapupNext = userContent !== "[WRAPUP]"; // never loop on a wrap-up that forgot [END]
+          return;
+        }
         if (tag === "HOOK") {
           replyLines.push(`[HOOK] ${text}`);
           void storeHook(text);
@@ -811,7 +855,7 @@ async function sendTurn(userContent: string, shownText: string, englishAsrMs?: n
     if (!speaker.speaking && state !== "idle" && state !== "paused") endLesson();
     return;
   }
-  if (!speaker.speaking && (state === "speaking" || state === "thinking")) listen();
+  if (!speaker.speaking && (state === "speaking" || state === "thinking")) next();
 }
 
 /** A workshop's `[HOOK] word | learner | the hook` line: save it to the word right away. */
@@ -865,15 +909,27 @@ async function startLesson() {
   beginScene(plan);
 }
 
+/** The lesson is over: say so out loud, so a listener with the phone away knows it's done, then stop. */
+function stopAloud() {
+  if (state === "idle" || state === "paused") return stop("おつかれさまでした！");
+  disarmPatience();
+  listener.abort();
+  recorder.discard();
+  setState("speaking");
+  speaker.onIdle = () => state === "speaking" && stop("おつかれさまでした！");
+  speaker.speak("T", "おつかれさまでした！");
+  speaker.speak("TE", "That's the end of today's lesson.");
+}
+
 /** The lesson ended politely (終わり / the goodbye's [END]). Without a warm-up at the start, a short vocab quiz
  *  follows: grade first, so the quiz can pick the words this session showed you know least. */
 let warmedUp = false; // this lesson started with the quick-check warm-up
 async function endLesson() {
-  if (!settings.endQuiz || warmedUp || !session) return stop("おつかれさまでした！");
+  if (!settings.endQuiz || warmedUp || !session) return stopAloud();
   const sessionId = session.id;
   listener.abort();
   setState("thinking");
-  statusLabel.textContent = "採点中…";
+  setStatusLabel("採点中…");
   const step = beginLoad();
   await finishSession();
   if (loading !== step) return; // stopped meanwhile
@@ -884,7 +940,7 @@ async function endLesson() {
     note(`Quiz unavailable (${(e as Error).message}).`);
   }
   endLoad(step, () => {
-    if (!words.length) return stop("おつかれさまでした！");
+    if (!words.length) return stopAloud();
     drill = new QuickCheck(words, "quiz", sessionId);
     drill.next();
     note(`Quiz: ${words.length} words from today. English word → say it in Japanese. Say "skip" to finish.`);
@@ -1029,7 +1085,7 @@ function finishDrill() {
   if (!d) return;
   saveDrill();
   if (state === "idle") return;
-  if (d.mode === "quiz") stop("おつかれさまでした！");
+  if (d.mode === "quiz") stopAloud();
   else if (plan) beginScene(plan);
   else stop();
 }
@@ -1125,6 +1181,7 @@ async function loadPlan(opts: { sceneId?: string; tier?: number; exclude?: strin
     quickcheck = r.quickcheck ?? null;
     planPicked = Boolean(opts.sceneId);
     lessonCard.render(plan, scenes, planPicked);
+    annotateWithin($("lesson"));
     showQuickcheckStatus();
   } catch (e) {
     note(`Lesson plan: ${(e as Error).message}`);
@@ -1168,7 +1225,9 @@ async function gradeTurns(s: NonNullable<typeof session>, turns: Message[]) {
     if ("skipped" in r) pending.remove();
     else {
       s.gradedUpTo = turns.length;
-      pending.replaceWith(renderWrapup(r, scenes, s.hooks));
+      const card = renderWrapup(r, scenes, s.hooks);
+      pending.replaceWith(card);
+      annotateWithin(card); // furigana and tap-to-look-up, like transcript lines
     }
   } catch (e) {
     pending.textContent = `Couldn't save this session: ${(e as Error).message}`;
@@ -1288,7 +1347,10 @@ function interrupt() {
   if (state === "speaking") listen();
 }
 
-statusEl.addEventListener("click", interrupt);
+statusEl.addEventListener("click", (e) => {
+  if ((e.target as HTMLElement).closest(".w, .k")) return; // a word lookup, not "tap to reply"
+  interrupt();
+});
 
 stopBtn.addEventListener("click", () => {
   if (state === "idle") resumeStopped();
@@ -1422,6 +1484,15 @@ function translateButton(row: HTMLElement, text: string): HTMLButtonElement {
   return btn;
 }
 
+/** Queues every lang="ja" element inside `root` (lesson card, wrap-up card) for furigana and tappable words. */
+function annotateWithin(root: HTMLElement) {
+  for (const el of root.querySelectorAll<HTMLElement>('[lang="ja"]')) {
+    const text = el.textContent ?? "";
+    if (text) pendingAnnotations.push({ el, text });
+  }
+  void flushAnnotations();
+}
+
 async function flushAnnotations() {
   const batch = pendingAnnotations.splice(0, 16);
   if (!batch.length || !settings.passcode) return;
@@ -1437,7 +1508,7 @@ async function flushAnnotations() {
   if (pendingAnnotations.length) void flushAnnotations();
 }
 
-new LookupSheet(transcriptEl, {
+new LookupSheet(document.querySelector("main")!, {
   async markHard(w) {
     await updateWord(settings.passcode, { ...w, action: "hard" });
     return "★ Marked as hard";
@@ -1510,6 +1581,8 @@ function syncSettingsForm() {
   }
   document.body.classList.toggle("audio-only", settings.audioOnly);
   document.body.classList.toggle("no-furigana", !settings.furigana);
+  document.documentElement.dataset.theme = settings.theme;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[settings.theme]);
   $("rate-value").textContent = settings.rate.toFixed(2);
   $("patience-value").textContent = `${(settings.patienceMs / 1000).toFixed(1)}s`;
 }
@@ -1535,6 +1608,7 @@ form.addEventListener("input", () => {
   settings.quickCheck = f.get("quickCheck") === "on";
   settings.endQuiz = f.get("endQuiz") === "on";
   settings.continuousMic = f.get("continuousMic") === "on";
+  settings.theme = f.get("theme") === "sakura" ? "sakura" : "dark";
   listener.continuous = settings.continuousMic;
   applyVoiceSettings();
   saveSettings();

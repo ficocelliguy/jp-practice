@@ -105,6 +105,15 @@ export function wordKeys(word: string, reading: string, strict = false): string[
   return [...keys];
 }
 
+/**
+ * Where a conjugation stem counts as the verb: not right after お/ご (keigo like お持ちですか or お待ちください
+ * hides the plain verb from a beginner) and not inside a kanji compound (行 in 旅行, 持 in 気持ち).
+ */
+function stemPattern(stem: string): RegExp {
+  const after = HAS_KANJI.test(stem.at(-1)!) ? String.raw`(?!\p{Script=Han})` : "";
+  return new RegExp(String.raw`(?<![おご\p{Script=Han}])` + esc(stem) + after, "u");
+}
+
 /** A kana word's conjugation stems. A bare い-adjective stem is often another word (からい → から, あまい →
  *  あまり, やすい → やすみ), so those get their conjugated endings instead (からくない, からかった, からそう). */
 function kanaStems(s: string): string[] {
@@ -160,9 +169,9 @@ export function countUsage(
   // apart from them: 食べます is the word and the ます form, never the たい form.
   const keyed = words
     .map((w) => {
-      if (!w.form) return { id: w.id, word: w.word, fam: w.fam, keys: wordKeys(w.word, w.reading, w.strict), formKeys: null };
+      if (!w.form) return { id: w.id, word: w.word, reading: w.reading, fam: w.fam, keys: wordKeys(w.word, w.reading, w.strict), formKeys: null };
       const all = formKeys(w.word, w.reading, w.cls ?? "").map(([f, k]): [FormKey | "", string] => [f, normJa(k)]);
-      return { id: w.id, word: w.word, fam: w.fam, keys: all.filter(([f]) => f === w.form).map(([, k]) => k), formKeys: all, form: w.form };
+      return { id: w.id, word: w.word, reading: w.reading, fam: w.fam, keys: all.filter(([f]) => f === w.form).map(([, k]) => k), formKeys: all, form: w.form };
     })
     .filter((w) => w.keys.length);
   const formItems = keyed.filter((w) => w.formKeys);
@@ -175,19 +184,23 @@ export function countUsage(
   const fixes = corrections.map((c) => ({ said: normJa(c.said), correct: c.correct }));
   const offbaseN = offbase.map(normJa).filter(Boolean);
   // Longest keys first; each match is blanked out so a shorter word can't also match inside it
-  // (カード inside ポイントカード, 金 inside 現金).
+  // (カード inside ポイントカード, 金 inside 現金). Conjugation stems (持, 食べ) only count where they look
+  // like the verb itself: see stemPattern.
   const byLength = keyed
     .filter((w) => !w.formKeys)
-    .flatMap((w) => w.keys.map((k) => ({ id: w.id, k })))
+    .flatMap((w) => {
+      const whole = [normJa(w.word), normJa(w.reading)];
+      return w.keys.map((k) => ({ id: w.id, k, re: whole.includes(k) ? null : stemPattern(k) }));
+    })
     .sort((a, b) => b.k.length - a.k.length);
   const found = (raw: string): Set<string> => {
     const n = normJa(raw);
     let t = n;
     const ids = new Set<string>();
-    for (const { id, k } of byLength) {
-      if (!t.includes(k)) continue;
+    for (const { id, k, re } of byLength) {
+      if (re ? !re.test(t) : !t.includes(k)) continue;
       ids.add(id);
-      t = t.split(k).join("□".repeat(k.length));
+      t = re ? t.replace(new RegExp(re.source, "gu"), "□".repeat(k.length)) : t.split(k).join("□".repeat(k.length));
     }
     for (const w of formItems) if (formsSaid(n, w.formKeys!).has(w.form!)) ids.add(w.id);
     return ids;

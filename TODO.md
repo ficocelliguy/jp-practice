@@ -2,7 +2,6 @@
 - increase patience time during warm-up (needs testing)
 - chrome also blocks the mic entirely if the feature to listen in both english and japanese is enabled (cause and
   fix plan in "Recognizer options" below)
-- No real way to end lesson (needs testing)
 - make a simple local command for all of the buttons like pause or end lesson (needs testing)
 
 ## Open app feedback (from D1 `requests`, pulled 2026-12-04)
@@ -16,20 +15,6 @@ When an item is fixed and deployed, close it so `npm run feedback` stops listing
 from items closed over a month ago:
 
     npm run feedback:done -- <id> [<id> ...]
-
-### #6: Android Auto resumes the podcast mid-lesson (needs testing)
-- Said (2026-12-04, workshop lesson): "when connected to Android auto it is trying to resume my podcast while during
-  the lesson which is interrupting some of the things I say"
-- Likely cause: when the app stops playing audio (TTS ends, or `Speaker.sleep()` in `app/src/tts.ts` stops the
-  keep-awake hiss before the mic opens), Android hands media focus back and the car resumes the previous player.
-  TTS plays through `new Audio(url)` and an `AudioContext` (`app/src/tts.ts` ~120–185, ~306).
-- Ideas: register `navigator.mediaSession` metadata and action handlers so the app keeps the session for the whole
-  lesson; keep a silent or near-silent stream playing through listening turns rather than sleeping; check whether
-  the hiss stopping in `sleep()` is what releases focus. Needs testing in the car.
-- Fix: `Speaker.holdFocus()` plays a looping 30 s near-silent track from Start (and Resume) until `stop()`, so
-  Chrome holds long-term media focus instead of the transient focus short TTS clips get. Media Session pause/play
-  handlers map the car buttons to pausing and resuming the lesson. Check in the car that the mic still works
-  while the track plays.
 
 ### #7: Workshop asks English-answer questions but the mic listens for Japanese (needs testing)
 - Said (2026-12-04, word workshop): "the app is asking questions that are answered in English but it can't understand
@@ -46,15 +31,150 @@ from items closed over a month ago:
 - Debug log in this row: settings `dualAsr: false`, `continuousMic: true`, Android 10 Chrome; the mic log shows
   `not-allowed` errors after pauses.
 
-### #8: Back button should close the settings window (needs testing)
-- Said (2026-12-04): "Make the back button close the settings window"
-- Where: `<dialog id="settings">` in `app/index.html`; opened with `settingsDialog.showModal()` in `app/src/main.ts`
-  (~848, ~1430), closed by `#close-settings` (~1431). Nothing handles `popstate` today, so Android's back gesture
-  leaves the page instead of closing the dialog.
-- Fix: push a history entry on open and close the dialog on `popstate`; when the dialog closes another way, pop that
-  entry. The "My words" dialog (`#words`) probably needs the same treatment.
-- Done: `closeOnBack()` in `app/src/back.ts` does this for both `#settings` and `#words`. Check on the phone that
-  back closes the dialog, and that closing it with ✕ and then pressing back leaves the page in one press.
+
+Rows #9–#13 don't carry a debug log. Their `context_json` is the 6-turn opening of workshop `fea33c54…`, because
+that workshop ended (graded at 21:41) after two learner turns and the later notes were typed into the settings
+Feedback box afterwards. The full transcripts of the two afternoon lessons are in the D1 `sessions` table:
+
+    npx wrangler d1 execute jp-practice --remote --json --command "SELECT transcript_json, review_json FROM sessions WHERE id IN ('7a44c9da-2c00-498b-816f-7faea73b80c2', 'fea33c54-a6c4-45ac-bb10-93ef1b5e764d')"
+
+- `7a44c9da…`: konbini, tier 1, 21:35–21:38. That's where the `[WRAPUP]` glitch in #9 and the stray words in #12
+  came from. `item_events` for this session show the word moves and the end-of-lesson quiz.
+- `fea33c54…`: workshop, 21:40–21:41, two learner turns ("feedback", then "I want to submit feedback for the app").
+
+### #9: Spoken feedback command ignored; partner read `[WRAPUP]` aloud; no audible ending (needs testing)
+- Said (2026-12-04, word workshop): "the word Workshop does not recognize the feedback command also the wrap up token
+  was read aloud by the Japanese speaker and then restarted the prior Japanese section instead of smoothly moving to a
+  wrap up finally there was no conclusion at the very end of the lesson to tell me audibly it was done"
+- Feedback command (workshop `fea33c54`): `[EN] feedback` went to the teacher, which replied "This workshop can't
+  take app feedback". Cause: in `submitUtterance()` (`app/src/main.ts` ~489), `if (spokeEnglish) return sendTurn(...)`
+  runs before `handleCommand(heard)`, so local commands never fire on an English-listening turn (e.g. after
+  `[ANSWER-EN]` from #7). Fix: check `FEEDBACK_RE` (and probably the other short commands) before the English branch.
+- `[WRAPUP]` read aloud (konbini `7a44c9da`, turn 13): after the receipt, the partner ended its reply with the line
+  `[P] [WRAPUP]`. The learner never sent `[WRAPUP]`; the model wrote it as text. `LineParser` (`app/src/turn.ts`)
+  treats it as P text, so the partner voice spoke it. Next came `[SILENCE]`, and the partner re-asked
+  「レシートはご利用ですか？」, which is the "restarted the prior section". Fix: have the parser drop any line whose
+  text is just a bracketed marker. Also have the client treat a model-written `[WRAPUP]` as a wrap-up request,
+  either by sending `[WRAPUP]` next or by asking the partner prompt to end the scene with `[END]` itself.
+- No audible ending (same konbini session): the last reply (turn 19) was the partner's thanks plus a teacher summary
+  with no `[END]`, so the app went back to listening instead of finishing. Fix: the partner prompt should end the
+  scene (goodbye, summary, `[END]`) once the task is complete, not only on `[WRAPUP]`. Also make sure the very end
+  has a spoken closing line (e.g. 「おつかれさまでした！」), either in the prompt or spoken by the client on `[END]`.
+- Done:
+  - `submitUtterance()` runs `handleCommand()` before the English branch, so "feedback", "pause", "next" and the
+    others work on English-listening turns.
+  - `LineParser` never speaks a bare marker. A model-written `[WRAPUP]` emits a `WRAPUP` tag, and `sendTurn` then
+    sends a real `[WRAPUP]` turn after the reply (never twice in a row). A stray `[END]` still ends the lesson.
+  - `prompts/partner.md`: once the goal is done and the partner has said goodbye, the same reply gives the summary
+    and `[END]`. The model must never write learner markers. `prompts/workshop.md` gets the same marker rule, and the
+    mini-chat now spells out ending with `[END]`.
+  - `stopAloud()` says 「おつかれさまでした！」 and "That's the end of today's lesson." before stopping, after the
+    quiz or when there's no quiz.
+- Check: finish a konbini scene without saying 終わり and confirm it wraps up, quizzes and says it's done.
+
+### #10: Live dictation box doesn't scroll past three lines (needs testing)
+- Said (2026-12-04): "my dictation at the top does not scroll down if it goes beyond three lines"
+- Where: `#live` in `app/src/style.css` (~87) has `max-height: 4em; overflow-y: auto`, but nothing scrolls it as
+  partials arrive, so the newest words are hidden. Fix: set `liveEl.scrollTop = liveEl.scrollHeight` wherever
+  `liveEl.textContent` is updated in `app/src/main.ts` (~307, ~323).
+- Done as described. Check on the phone with a long sentence.
+
+### #11: Workshop: don't ask "do you know this word", ask for a translation (needs testing)
+- Said (2026-12-04): "Don't ever ask \"do you know this word\" just ask if I can translate it"
+- Where: `prompts/workshop.md` line 35 tells the teacher to start each word with 「『払う』、知っていますか？」. Change it
+  to ask what the word means (e.g. 「『払う』は英語で何ですか？」 or "What does 払う mean?" with `[ANSWER-EN]`), and
+  give the meaning if they can't.
+- Done: the prompt now asks "What does 払う mean?" in [TE] with `[ANSWER-EN]`, and forbids 知っていますか.
+
+### #12: Wrap-up and quiz include 持つ, matched only inside お持ちですか (needs testing)
+- Said (2026-12-04): "The wrap up had some words that were not used in the exercise it seems"
+- Clarified: words the partner said in passing are fine on the card (現金 from 「現金ですか、カードですか？」 is a
+  fair "heard"). The confusing one was 持つ: it was matched inside 「ポイントカードはお持ちですか？」 (honorific お持ち,
+  "do you have"), a long way from the "hold, carry" 持つ that was planned. It still appeared on the wrap-up card
+  ("understood it when you heard it") and in the end quiz (`quiz_miss`). From konbini `7a44c9da` `item_events`:
+  `持つ|もつ seen_heard`, though the grader had said `not_used`.
+- Cause: `wordKeys` (`worker/src/familiarity.ts` ~92) adds the kanji stem for verbs, so 持つ's key is the single
+  kanji 持, which matches anywhere: お持ち, 持ち帰り, 気持ち. In `saveReview` (`worker/src/review.ts` ~394–396), that
+  `heard` count overrides the grader's `not_used`.
+- Fix ideas: a single-kanji stem only counts when it isn't part of another known word (check the vocab for a longer
+  entry at that spot, e.g. 持ち帰り, 気持ち) and isn't the honorific お〜 form; or let the grader's `not_used` win when
+  the only evidence is a `heard` from a one-kanji stem. Add a test with お持ちですか / 持ち帰り / 気持ち.
+- Done: in `countUsage`, a conjugation stem (not the whole word or reading) only counts when it isn't right after
+  お/ご and, for a kanji stem, isn't inside a kanji compound (`stemPattern`). So お持ちですか, 気持ち and 旅行 no
+  longer count as 持つ / 行く, while 持ちます and お茶 still do. 持ち帰り still counts as 持つ; that seems fair.
+  Tests in `tests/familiarity.test.ts`.
+
+### #13: Workshop: ask open questions, not just yes/no (needs testing)
+- Said (2026-12-04): "Ask more questions that aren't just yes or no, like what kind or how much"
+- Where: `prompts/workshop.md` (word activities and the mini-chat at line 48). Add a rule to prefer open questions
+  (何の / どんな / いくら / どのくらい / どこ) that make the learner produce the word, and keep yes/no questions rare.
+- Done: added that rule after the activity list in `prompts/workshop.md`; it covers the word activities and the
+  mini-chat.
+
+Rows #14–#17 were typed into the settings Feedback box on the evening of 2026-12-04. Their `context_json` is the
+same stale workshop `fea33c54…` opening as #9–#13, so it says nothing about them.
+
+### #14: Too much debug text on the main screen (needs testing)
+- Said (2026-12-04): "There's a lot of debug text on the screen still like stop talking → voice: 5.1s (wait 1.5s,
+  model+tts 3.6s)"
+- Where: `#latency` sat under the controls in `app/index.html`, filled by `showLatency()` in `app/src/main.ts`. The
+  `#mic` line under the orb also appended the last recognizer cycle ("last mic 8.1 s, no-speech").
+- Done: `#latency` moved into the settings section formerly "Phase 0 measurements", now "Debug: timing log". The
+  `#mic` line shows only the mic stage ("mic: hearing speech"); per-cycle timing is still in the mic log that
+  Copy log and Send feedback attach. Check on the phone that the main screen looks clean.
+
+### #15: Tap words on the end-of-lesson summary to see translations (needs testing)
+- Said (2026-12-04): "Make sure I can tap on words at the end of lesson summary and see their translations"
+- Where: `renderWrapup()` (`app/src/lesson.ts`) builds plain `lang="ja"` spans. The card sits in `#transcript`, so
+  `LookupSheet` already handles taps on `.w` words, but the card's words were never annotated.
+- Done: after the card is shown (`app/src/main.ts`, end-of-session handler), every `lang="ja"` span on it is queued
+  for `flushAnnotations()`, so the words, corrections, Remember lines and memory hooks get furigana and tap-to-look-
+  up like transcript lines. Check that the word lists ("Practice these" etc.) open the lookup sheet.
+
+### #16: Group the settings into collapsible sections (needs testing)
+- Said (2026-12-04): "Organize the settings a bit to collapse different groups of options into dropdowns more"
+- Done: in `app/index.html` the settings form keeps Passcode and Model at the top, then three collapsed
+  `<details class="group">`: Voices (engine, voice pickers, speech rate, Test voices), Microphone (patience,
+  continuous mic, dual ASR) and Lesson (quick-check, end quiz, furigana, audio-only). Styles in
+  `app/src/style.css` (`form details.group`, `.group-body`). Check the layout on the phone.
+
+### #17: Pixel-art neon sakura theme (deployed, needs testing)
+- Said (2026-12-04): "Add a pixel art neon Sakura theme"
+- Done (deployed 2026-12-04):
+  - Settings → Display → Theme: Dark (the old look) or Neon sakura (pixel art). It's stored as `settings.theme` and
+    sets `<html data-theme>`, and `THEME_COLOR` in `app/src/main.ts` updates the `theme-color` meta tag (Android
+    status bar). Display also holds the furigana and audio-only switches now.
+  - `app/src/style.css`: the hard-coded greys and blue became variables (`--field`, `--chip`, `--line`,
+    `--accent`, `--on-accent`, `--group`, `--paused`), so a theme only overrides variables plus its own extras.
+  - The sakura block at the end of `style.css` has a purple-navy background with faint scanlines; neon pink, cyan
+    and yellow colours; square corners; 2px borders with hard offset shadows; and a monospace font with neon glow
+    on buttons and headings. Japanese text keeps the normal font.
+  - Pixel petals and blossoms (`app/public/petals.svg`, crisp-edged rects) drift behind the page in two layers.
+    They stop when the phone's reduce-motion setting is on.
+- Not done: no real bitmap pixel font. Bundling one (e.g. Press Start 2P, OFL) would mean adding a font file, and
+  it wouldn't cover Japanese anyway.
+- Check on the phone: petals don't distract during a lesson; the orb glow is visible in each state; the status
+  bar colour matches.
+
+### #18: All Japanese in the app should be tappable for a translation (needs testing)
+- Said (2026-12-04): "Make sure all Japanese on the app can be tapped to see the translation"
+- Before: only transcript lines (and, after #15, the wrap-up card) had tappable words, because `LookupSheet` only
+  listened for clicks on `#transcript`.
+- Done:
+  - `LookupSheet` now listens on `<main>`, so any `.w` word or `.k` kanji on the main screen opens it.
+  - `annotateWithin(root)` in `app/src/main.ts` queues every `lang="ja"` element in a block for annotation. It
+    runs on the wrap-up card and on the lesson card after `loadPlan()`.
+  - `LessonCard.render()` (`app/src/lesson.ts`) puts the title and the Japanese word lists (workshop words,
+    Review, Forms) in `lang="ja"` spans instead of one text string.
+  - The status label under the orb (スタートを押してください, 聞いています…, 考え中…, 採点中…, 一時停止中…) goes
+    through `setStatusLabel()`, which renders it with hard-coded tokens from `STATUS_TOKENS` (no annotate call).
+    Furigana is hidden there (`#status-label rt`) so the one-row line doesn't grow. A tap on a word opens the lookup
+    instead of interrupting the speaker; tapping elsewhere on the panel still interrupts.
+- Still not tappable:
+  - The live dictation box. It's transient, and the same text becomes a tappable "you" line.
+  - Scene names in the Change lesson dropdown. They already show the English title.
+  - The My words dialog. It already shows the gloss, and the lookup sheet would open behind the modal dialog.
+- Check: the lesson card's words get furigana and open the lookup after the plan loads.
 
 ## Recognizer options: Soniox (cloud) and Vosk (on-device)
 

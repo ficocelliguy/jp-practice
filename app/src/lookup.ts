@@ -218,7 +218,8 @@ export class LookupSheet {
   private stack: (() => void | Promise<void>)[] = [];
 
   constructor(
-    transcript: HTMLElement,
+    /** Taps on words (.w) and kanji (.k) anywhere inside this element open the sheet. */
+    root: HTMLElement,
     private hooks: SheetHooks,
   ) {
     this.root = document.createElement("div");
@@ -245,7 +246,7 @@ export class LookupSheet {
     });
     document.addEventListener("keydown", (e) => e.key === "Escape" && !this.root.hidden && this.close());
 
-    transcript.addEventListener("click", (e) => {
+    root.addEventListener("click", (e) => {
       const target = e.target as HTMLElement;
       const w = target.closest<HTMLElement>(".w");
       const token = w && tokensOf.get(w);

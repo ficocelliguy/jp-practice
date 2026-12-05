@@ -3,7 +3,7 @@
 
 import type { Tag } from "./tts";
 
-export type LineTag = Tag | "META" | "ERR" | "END" | "HOOK" | "CHAT" | "ANSWER-EN";
+export type LineTag = Tag | "META" | "ERR" | "END" | "HOOK" | "CHAT" | "ANSWER-EN" | "WRAPUP";
 export interface Message {
   role: "user" | "assistant";
   content: string;
@@ -61,6 +61,13 @@ export class LineParser {
       this.tag = m[1] as LineTag;
       text = text.slice(m[0].length).trim();
       if (this.tag === "END" || this.tag === "CHAT" || this.tag === "ANSWER-EN") return this.emit(this.tag, "");
+    }
+    // A bare marker the model wrote as text (`[P] [WRAPUP]`, `[SILENCE]`) is never spoken. [WRAPUP] and [END]
+    // still count: the app wraps the scene up, or ends it.
+    const marker = /^\[([A-Z-]+)\]$/.exec(text);
+    if (marker) {
+      if (marker[1] === "WRAPUP" || marker[1] === "END") this.emit(marker[1], "");
+      return;
     }
     // Skip fragments with nothing speakable (e.g. a lone 」 left after a sentence split).
     if (text && /[\p{L}\p{N}]/u.test(text)) this.emit(this.tag, text);

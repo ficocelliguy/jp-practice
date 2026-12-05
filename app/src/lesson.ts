@@ -136,19 +136,23 @@ export class LessonCard {
     $("lesson-title").textContent = workshop ? "言葉の練習" : s?.title ?? plan.sceneId;
     $("lesson-tier").textContent = workshop ? "Workshop" : `Tier ${plan.tier} · ${TIER_NAME[plan.tier]}`;
     $("lesson-tier").hidden = false;
-    $("lesson-sub").textContent = workshop
-      ? `Word workshop: ${plan.words.map((w) => w.word).join("、")}. Uses, memory hooks, then a short chat.`
-      : s
-        ? `${s.type === "chat" ? "Chat" : "Scene"}: ${s.title_en}. ${s.goal_en}`
-        : "";
+    // Japanese words go in their own lang="ja" spans so main.ts can make them tappable.
+    const jaList = (words: string[]): (Node | string)[] =>
+      words.flatMap((w, i) => [...(i ? ["、"] : []), Object.assign(el("span", "ja", w), { lang: "ja" })]);
+    $("lesson-sub").replaceChildren(
+      ...(workshop
+        ? ["Word workshop: ", ...jaList(plan.words.map((w) => w.word)), ". Uses, memory hooks, then a short chat."]
+        : s
+          ? [`${s.type === "chat" ? "Chat" : "Scene"}: ${s.title_en}. ${s.goal_en}`]
+          : []),
+    );
     const review = [...plan.warmup, ...plan.cameos];
-    $("lesson-review").textContent = [
-      plan.reason,
-      review.length ? `Review: ${review.map((w) => w.word).join("、")}` : "",
-      plan.forms.length ? `Forms: ${plan.forms.map((f) => `${f.word}·${formName(f.form)}`).join("、")}` : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
+    const reviewParts: (Node | string)[] = [];
+    const add = (parts: (Node | string)[]) => reviewParts.push(...(reviewParts.length ? [" "] : []), ...parts);
+    if (plan.reason) add([plan.reason]);
+    if (review.length) add(["Review: ", ...jaList(review.map((w) => w.word))]);
+    if (plan.forms.length) add(["Forms: ", ...jaList(plan.forms.map((f) => `${f.word}·${formName(f.form)}`))]);
+    $("lesson-review").replaceChildren(...reviewParts);
 
     const label = (x: SceneInfo) => {
       const mark = x.tierReached ? ` ${"★".repeat(x.tierReached)}` : x.runs ? " ·" : "";

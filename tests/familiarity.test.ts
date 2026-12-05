@@ -130,6 +130,23 @@ describe("countUsage", () => {
     expect(countUsage(h, [W.fukuro], []).get("fukuro")).toEqual(usage({ heard: 1 }));
   });
 
+  it("a verb stem doesn't count inside keigo or a kanji compound", () => {
+    const motsu = { id: "motsu", word: "持つ", reading: "もつ" };
+    const iku = { id: "iku", word: "行く", reading: "いく" };
+    const heard = (line: string, w: typeof motsu) =>
+      countUsage([u("assistant", `[P] ${line}`), u("user", "はい")], [w], []).get(w.id);
+    expect(heard("ポイントカードはお持ちですか？", motsu)).toBeUndefined();
+    expect(heard("気持ちはどうですか？", motsu)).toBeUndefined();
+    expect(heard("旅行はどうでしたか？", iku)).toBeUndefined();
+    expect(heard("袋を持ちますか？", motsu)).toEqual(usage({ heard: 1 }));
+    expect(heard("東京に行きますか？", iku)).toEqual(usage({ heard: 1 }));
+  });
+
+  it("a whole word still counts after お (お茶)", () => {
+    const h = [u("assistant", "[P] お茶はいかがですか？"), u("user", "はい")];
+    expect(countUsage(h, [W.ocha], []).get("ocha")).toEqual(usage({ heard: 1 }));
+  });
+
   it("not following a partner line is a miss", () => {
     const h = [u("assistant", "[P] 袋はいりますか？"), u("user", "え？わかりません")];
     expect(countUsage(h, [W.fukuro], []).get("fukuro")).toEqual(usage({ missed: 1 }));

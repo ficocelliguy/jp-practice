@@ -25,6 +25,19 @@ describe("LineParser", () => {
     ]);
   });
 
+  it("never speaks a marker the model wrote as text; [WRAPUP] and [END] still come through", () => {
+    expect(parse("[P] ありがとうございました。\n[P] [WRAPUP]\n")).toEqual([
+      ["P", "ありがとうございました。"],
+      ["WRAPUP", ""],
+    ]);
+    expect(parse("[P] はい。\n[WRAPUP]")).toEqual([
+      ["P", "はい。"],
+      ["WRAPUP", ""],
+    ]);
+    expect(parse("[T] [END]\n")).toEqual([["END", ""]]);
+    expect(parse("[P] [SILENCE]\n[P] どうぞ。\n")).toEqual([["P", "どうぞ。"]]);
+  });
+
   it("waits for a tag split across chunks", () => {
     expect(parse("[T", "E] Say it slowly.\n")).toEqual([["TE", "Say it slowly."]]);
     expect(parse("[", "P] こんにちは。")).toEqual([["P", "こんにちは。"]]);
