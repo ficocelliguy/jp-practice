@@ -138,7 +138,7 @@ same stale workshop `fea33c54…` opening as #9–#13, so it says nothing about 
   continuous mic, dual ASR) and Lesson (quick-check, end quiz, furigana, audio-only). Styles in
   `app/src/style.css` (`form details.group`, `.group-body`). Check the layout on the phone.
 
-### #17: Pixel-art neon sakura theme (deployed, needs testing)
+### #17: Sakura night theme (deployed, needs testing)
 - Said (2026-12-04): "Add a pixel art neon Sakura theme"
 - Done (deployed 2026-12-04):
   - Settings → Display → Theme: Dark (the old look) or Neon sakura (pixel art). It's stored as `settings.theme` and
@@ -146,15 +146,54 @@ same stale workshop `fea33c54…` opening as #9–#13, so it says nothing about 
     status bar). Display also holds the furigana and audio-only switches now.
   - `app/src/style.css`: the hard-coded greys and blue became variables (`--field`, `--chip`, `--line`,
     `--accent`, `--on-accent`, `--group`, `--paused`), so a theme only overrides variables plus its own extras.
-  - The sakura block at the end of `style.css` has a purple-navy background with faint scanlines; neon pink, cyan
-    and yellow colours; square corners; 2px borders with hard offset shadows; and a monospace font with neon glow
-    on buttons and headings. Japanese text keeps the normal font.
-  - Pixel petals and blossoms (`app/public/petals.svg`, crisp-edged rects) drift behind the page in two layers.
-    They stop when the phone's reduce-motion setting is on.
-- Not done: no real bitmap pixel font. Bundling one (e.g. Press Start 2P, OFL) would mean adding a font file, and
-  it wouldn't cover Japanese anyway.
-- Check on the phone: petals don't distract during a lesson; the orb glow is visible in each state; the status
-  bar colour matches.
+  - Reworked (2026-12-04) to match the PRDQ "yozakura" look: said "look at [PRDQ] at the sakura theme and re-work
+    the alt theme on this app to be that style". Now called "Sakura night" (value is still `sakura`, so saved
+    settings carry over).
+  - A pixel-art night scene (`app/public/yozakura.png`, 320x180, scaled with `image-rendering: pixelated`) is a
+    banner fixed behind the top of the page (status, Start, lesson card) that fades into plain navy below. Stars
+    (`stars.svg`) twinkle and `petals.svg` drifts only inside the banner. Both animations stop with reduce-motion.
+  - Said (2026-12-04): "keep the background on the transcript text solid and opaque so the text can be read. Use
+    the theme to decorate the top area more ... and do less on the bottom area". The transcript (wrap-up cards
+    included) sits on one solid panel; the dock and status card are more see-through so the scene shows there.
+  - Said (2026-12-04): "the top area with the status button is still basically blank ... There can be some
+    decoration around the edges of the screen where the transcript text doesn't go too". The status card shows
+    a small scene on its right (darkened toward the text), and the idle orb is a pale pixel moon. A cherry branch with lanterns (`edge.png`,
+    repeats vertically, mirrored on the right) runs down both screen edges outside the content column.
+  - Said (2026-12-04): "the mountain behind the lesson summary also looks a bit odd, since it's mostly covered".
+    The mountain and the moon's reflection came out of the scene; low hills and faint ripples replace them.
+  - Said (2026-12-04): "remove the blossoms in the top left over the moon. maybe add something small to the very
+    top? make the panel for the text fade out to the edges instead of a hard stop". The branch is gone; a string
+    of five paper lanterns (`lanterns.png`) hangs across the left of the top bar; the transcript panel reaches past
+    the text (16px on a phone, 44px on wider screens) and fades out on all four sides with a CSS mask.
+  - Said (2026-12-04): "the transcript panel still looks like it has hard edges. you can only see a couple pixels
+    of the pixel art behind it on my phone. Maybe make the whole thing very slightly transparent? and there's
+    nothing on the right side of it visible". The panel is now a ::before layer at 88% opacity with a long fade
+    (36px on a phone, 72px wider), so only the background fades, not the text. The edge strips are 44px wide on
+    a phone with the branch drawn at half size (below 1024px), so blossoms show on both sides.
+  - Said (2026-12-04): "make the lanterns at the top more minimal and the flowers at the edges of the transcript
+    box less busy - fade out slightly less to not lose speakers' names", then "replace the torii and trees on the
+    top right with a pagoda and water". Three small lanterns, no glow; the edge branch has two small blossom
+    clusters and no lantern, at 70% opacity; the transcript fade is 14px on a phone (40px wider) so the
+    Partner/You labels sit on solid background. The status card has its own scene (`status-scene.png`).
+  - Said (2026-12-04): "make it a torii gate in water instead of the pagoda, the famous one". The status-card
+    scene is now the Itsukushima (Miyajima) floating torii: black-capped kasagi with upturned ends, plaque post,
+    nuki crossbeam, splayed main pillars with smaller support posts, standing in water with a rippled reflection.
+  - Said (2026-12-04): "make the background behind the lesson summary also extend through behind the top panel
+    with the speaking color icon and start button etc". The dock now paints the same scene at the same size and
+    offset as the banner (`--scene-w`, `--scene-y`), so the scene runs unbroken behind it, yet the dock is still
+    solid and hides the transcript scrolling underneath. The twinkling stars and petals don't show behind the dock.
+  - Said (2026-12-04): "the torii gate doesn't look quite right. maybe make it slightly bigger and more detailed?"
+    and "put a sakura tree branch slightly visible in the top left instead of the lanterns". The status scene is
+    redrawn at 320x80: swept black kasagi over a red shimaki, gold-edged plaque, nuki with wedges, shaded pillars
+    with black bands at the waterline, capped support posts with one tie beam. `corner-branch.png` replaces the
+    lanterns and reaches in from the screen's top-left corner.
+  - Panels are frosted glass (translucent navy, backdrop blur, faint pink border, rounded 14px, soft deep shadow).
+    The sticky dock is a frosted bar with a glowing sunset-gradient line along its bottom. Pink accent (#ff9eb8)
+    with dark ink; soft pink glow on Start. Font is IBM Plex Sans if installed, otherwise the system font.
+  - The scene and sprites were generated by one-off Python scripts (not in the repo); edit the PNGs directly.
+- Check on the phone: the edge sliver doesn't look like clutter, the status-card scene crop looks right at phone
+  width, text stays readable over the scene, backdrop blur isn't sluggish, the orb glow is visible
+  in each state, and the status bar colour (#0f1024) matches.
 
 ### #18: All Japanese in the app should be tappable for a translation (needs testing)
 - Said (2026-12-04): "Make sure all Japanese on the app can be tapped to see the translation"
@@ -175,6 +214,71 @@ same stale workshop `fea33c54…` opening as #9–#13, so it says nothing about 
   - Scene names in the Change lesson dropdown. They already show the English title.
   - The My words dialog. It already shows the gloss, and the lookup sheet would open behind the modal dialog.
 - Check: the lesson card's words get furigana and open the lookup after the plan loads.
+
+### #19: Neon city theme (needs testing)
+- Said (2026-12-04): "using my preferences from above, make another theme, this one cyberpunk inspired", and
+  "also capture in the codebase the preferences for themes to make this easier in the future".
+- Done:
+  - `THEMES.md` records the layout preferences from #17, the variables a theme sets, how to add one, and the art
+    scripts. The art generators moved into `pipeline/art/` (with a small `pixel.py` canvas); assets are now named
+    `<theme>-*.png` in `app/public/`.
+  - `app/src/style.css`: the Sakura rules became a shared scenic layout under `[data-scenic]` (set by `main.ts` for
+    any theme but Dark) driven by per-theme variables. Sakura night should look the same as before.
+  - Neon city: rainy neon towers, signs and an elevated rail over a wet street; rain and distant flying traffic in
+    the banner; a tall tower in the corner; a conduit with LEDs down the edges; neon-ring idle orb; flickering cyan-magenta line under the dock;
+    6px corners and monospace UI labels.
+  - Said (2026-12-04): "the background looks good - make it slightly larger with a better layout to fill space,
+    and show through the status bar at the top (slightly transparent) instead of having it have its own art".
+    The banner is taller (`min(560px, 72vh)`) and the city is dense across the whole width, since a phone only
+    shows the middle third; bright signs stay out of the strip behind the status text. The status card has no
+    scene of its own: it's 60% opaque with no blur, so the city shows through. `neon-status.png` is gone.
+  - Said (2026-12-04): "the top-left feels a bit empty still, maybe a neon sign or something?". The corner piece
+    is now a カラオケ neon sign hanging off the cables that flickers now and then.
+  - Said (2026-12-04): "make it about twice that large, it's fine if it is partly cut off as if hanging over /
+    into the scene". Shown at 320x96 and pushed up and left (`--corner-x`, `--corner-y`): the cables run
+    off-screen and the bottom of the sign tucks behind the see-through status card.
+  - Said (2026-12-04): "make it slightly bigger and slightly further up and left, to make the characters a bit
+    clearer. make it dimmer as if it is far away". Now 400x120, offset -50px/-54px, no glow on the letters, and
+    dimmed with `--corner-filter: brightness(0.6) saturate(0.85)` (a filter, so the flicker can still animate
+    opacity).
+  - Said (2026-12-04): "make the flicker effect less prominent, and move it up and left more slightly off the
+    screen". The corner uses `flicker-soft` (dips to 86%/93% instead of 55%/85%); offset now -70px/-66px.
+  - Said (2026-12-04): "it's really not working. remove that sign and make a tall building going up through and
+    past there instead". The corner is now a tall tower at the left edge (`neon-corner.png`, 24x60 at 96x240):
+    lit windows, pink and violet neon ledges, a cyan strip up its edge. It runs past the top of the screen, sits
+    under everything in the dock (z-index -1), shows through the status card, and fades out before Start.
+- Check on the phone: the rain isn't distracting, the status text reads over the city, the corner sign doesn't
+  crowd the status card, and Sakura night is unchanged.
+
+### #20: Kyoto rain theme (needs testing)
+- Said (2026-12-04): "one more new theme - do a gentle kyoto rain rustic scene theme"
+- Done (follows `THEMES.md`):
+  - Banner (`kyoto-scene.png`), first draft: a stone lane of machiya toward the Yasaka pagoda (replaced, below).
+    Content sits high so it shows through the see-through status card; `--scene-anchor: 0.1` for desktop.
+  - Straight-down gentle rain (4.5s loop, 20%) and slow drifting mist in the banner; bamboo at the edges; a corner
+    piece running down the left margin behind the status card.
+  - Warm muted palette (washi text, amber accent, moss/rain-blue/plum speakers), 10px corners, serif headings and
+    status label, paper-lantern idle orb.
+  - `style.css`: a see-through status card is now just `--status-bg` + `--status-glass` (Neon city uses them
+    too), and the sparkle layer takes `--sparkle-opacity`.
+  - Said (2026-12-04): "make it more rural and traditional and less urban and brick". The banner is now a rural
+    village in the hills north of Kyoto: thatched farmhouses (white plaster, dark timber, warm doorways) under
+    layered cedar mountains and mist, flooded rice terraces with young rice and rain rings, a winding earth path
+    with puddles, a jizō in a red bib and the walker under a red umbrella. The corner is a thatched eave with a
+    string of dried persimmons hanging down the left margin. The machiya lane and the pagoda are gone.
+  - Said (2026-12-04): "make it more like the feel and style of this live wallpaper" (a convenience store in the
+    rain under trees). Original art in that mood: a small old wooden shop under a heavy green canopy, its shelves
+    lit warm, a vending machine, a stone lantern, hydrangeas and wet flagstones streaked with reflected light.
+    Palette is now deep green with amber; the corner is a leafy branch with a trailing vine; mist is green-grey.
+    The shop stands right of centre for desktop, and a new `--scene-x` (80% on phones) pans it into view there.
+  - Said (2026-12-04): "the top left feels a bit empty". The leafy corner branch used the canopy's greens and
+    vanished into it. It's now a close maple branch along the top bar: darker leaves with lit edges and a few
+    turned red-orange. (A glass wind chime hanging from it was tried and dropped: it hung under the mic orb.)
+  - Said (2026-12-04): "the start lesson button is too similar to the color of the windows". The shop's light is
+    now a pale fluorescent cream (window, door, glow and reflections), so it no longer reads as the amber button
+    sitting in front of it on a phone. The stone lantern stays warm.
+- Check on the phone: the shop roof shows in the status card and its window between Start and the lesson card;
+  the red maple leaves show in the top-left corner.
 
 ## Recognizer options: Soniox (cloud) and Vosk (on-device)
 

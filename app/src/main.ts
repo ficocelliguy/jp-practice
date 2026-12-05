@@ -59,9 +59,10 @@ interface Settings {
   continuousMic: boolean;
   theme: Theme;
 }
-type Theme = "dark" | "sakura";
+type Theme = "dark" | "sakura" | "neon" | "kyoto";
 /** Browser chrome colour (Android status bar) per theme; matches --bg in style.css. */
-const THEME_COLOR: Record<Theme, string> = { dark: "#14161a", sakura: "#120b1f" };
+const THEME_COLOR: Record<Theme, string> = { dark: "#14161a", sakura: "#0f1024", neon: "#07080f", kyoto: "#111916" };
+const isTheme = (v: unknown): v is Theme => typeof v === "string" && v in THEME_COLOR;
 const DEFAULTS: Settings = {
   passcode: "",
   model: "haiku",
@@ -895,6 +896,7 @@ async function startLesson() {
   }
   if (!sttSupported()) return note("This browser has no speech recognition. Use Chrome on Android.");
   if (!settings.passcode) {
+    ($("connection-group") as HTMLDetailsElement).open = true;
     settingsDialog.showModal();
     return note("Enter the passcode in Settings first.");
   }
@@ -1581,7 +1583,10 @@ function syncSettingsForm() {
   }
   document.body.classList.toggle("audio-only", settings.audioOnly);
   document.body.classList.toggle("no-furigana", !settings.furigana);
+  if (!isTheme(settings.theme)) settings.theme = "dark";
   document.documentElement.dataset.theme = settings.theme;
+  // Every theme but Dark uses the shared scenic layout in style.css (see THEMES.md).
+  document.documentElement.toggleAttribute("data-scenic", settings.theme !== "dark");
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[settings.theme]);
   $("rate-value").textContent = settings.rate.toFixed(2);
   $("patience-value").textContent = `${(settings.patienceMs / 1000).toFixed(1)}s`;
@@ -1608,7 +1613,8 @@ form.addEventListener("input", () => {
   settings.quickCheck = f.get("quickCheck") === "on";
   settings.endQuiz = f.get("endQuiz") === "on";
   settings.continuousMic = f.get("continuousMic") === "on";
-  settings.theme = f.get("theme") === "sakura" ? "sakura" : "dark";
+  const theme = f.get("theme");
+  settings.theme = isTheme(theme) ? theme : "dark";
   listener.continuous = settings.continuousMic;
   applyVoiceSettings();
   saveSettings();

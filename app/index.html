@@ -61,14 +61,6 @@
         <button id="close-settings" class="icon-btn" type="button" aria-label="Close">✕</button>
       </header>
         <form id="settings-form" autocomplete="off" onsubmit="return false">
-          <label>Passcode <input name="passcode" type="password" /></label>
-          <label
-            >Model
-            <select name="model">
-              <option value="haiku">Claude Haiku 5.5 (fast, cheap)</option>
-              <option value="sonnet">Claude Sonnet 5.5 (comparison)</option>
-            </select>
-          </label>
           <details class="group">
             <summary>Display</summary>
             <div class="group-body">
@@ -76,7 +68,9 @@
                 >Theme
                 <select name="theme">
                   <option value="dark">Dark</option>
-                  <option value="sakura">Neon sakura (pixel art)</option>
+                  <option value="sakura">Sakura night</option>
+                  <option value="neon">Neon city</option>
+                  <option value="kyoto">Kyoto rain</option>
                 </select>
               </label>
               <label class="row"><input name="furigana" type="checkbox" /> Furigana over kanji</label>
@@ -136,6 +130,19 @@
               <label class="row"
                 ><input name="endQuiz" type="checkbox" /> Short vocab quiz after a lesson that had no warm-up (about 5 words you found hardest)</label
               >
+            </div>
+          </details>
+          <details id="connection-group" class="group">
+            <summary>Connection</summary>
+            <div class="group-body">
+              <label>Passcode <input name="passcode" type="password" /></label>
+              <label
+                >Model
+                <select name="model">
+                  <option value="haiku">Claude Haiku 5.5 (fast, cheap)</option>
+                  <option value="sonnet">Claude Sonnet 5.5 (comparison)</option>
+                </select>
+              </label>
             </div>
           </details>
         </form>

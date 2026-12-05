@@ -9,3 +9,4 @@ backups/
 data/raw/
 .idea/
 *.log
+__pycache__/

@@ -402,95 +402,481 @@ form details.group { background: var(--group); }
 .group-body { display: grid; gap: 12px; margin-top: 12px; }
 /* The status line is one row high: no furigana there (the lookup sheet shows the reading). */
 #status-label rt { display: none; }
-
-/* ---------- theme: neon sakura (pixel art) ---------- */
-/* Set by settings.theme on <html data-theme>. Pixel look: square corners, chunky borders, hard offset
-   shadows, monospace UI text, neon glow, and pixel petals drifting behind the page. */
-:root[data-theme="sakura"] {
-  --bg: #120b1f;
-  --panel: #1e1233;
-  --text: #fbe9ff;
-  --muted: #a58bbf;
-  --partner: #4ff0ff;
-  --teacher: #ff7ac6;
-  --repeat: #b6ff6b;
-  --you: #ffd36b;
-  --listening: #3fffb0;
-  --thinking: #ffe66b;
-  --speaking: #ff4fa3;
-  --field: #0c0716;
-  --chip: #2a1846;
-  --line: #6a3a9a;
-  --accent: #ff2e88;
-  --on-accent: #120b1f;
-  --group: #24153c;
-  --paused: #5a4a72;
-  --pixel: ui-monospace, "Cascadia Mono", "Consolas", "Courier New", monospace;
-  /* faint scanlines */
-  background: repeating-linear-gradient(to bottom, transparent 0 3px, rgb(255 255 255 / 0.025) 3px 4px), var(--bg);
+/* ---------- dark: faint seigaiha and a cool glow at the top of the page ---------- */
+/* Every layer has a fixed size and is centred, so the dock paints them lined up with the page behind it. */
+:root:not([data-scenic]) {
+  --top-h: 300px;
+  --top:
+    radial-gradient(ellipse 760px 280px at 50% -60px, rgb(47 111 237 / 0.16), transparent 70%) center top / 100% var(--top-h) no-repeat,
+    linear-gradient(rgb(20 22 26 / 0.35), var(--bg)) center top / 100% var(--top-h) no-repeat,
+    url("/dark-waves.svg") center top / 40px 20px repeat;
+  background: var(--bg);
 }
-[data-theme="sakura"] body { background: transparent; }
-[data-theme="sakura"] *, [data-theme="sakura"] *::before, [data-theme="sakura"] *::after { border-radius: 0 !important; }
-
-/* Two layers of petals at different sizes and speeds, behind everything. */
-[data-theme="sakura"] body::before, [data-theme="sakura"] body::after {
+:root:not([data-scenic]) body { background: transparent; }
+:root:not([data-scenic])::before {
   content: "";
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  height: var(--top-h);
   z-index: -1;
   pointer-events: none;
-  background: url("/petals.svg") 0 0 / 160px 160px;
+  background: var(--top);
+}
+:root:not([data-scenic]) .dock {
+  background: var(--top), var(--bg);
+  box-shadow: none;
+}
+:root:not([data-scenic]) .dock::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(124 196 255 / 0.28), transparent);
+}
+/* Orb: a faint ripple of rings over each state's colour, matching the waves. Idle is deep blue with a slow glow. */
+:root:not([data-scenic]) #status .orb {
+  --ring: 255 255 255;
+  background:
+    radial-gradient(circle, rgb(var(--ring) / 0.4) 0 8%, transparent 10% 29%, rgb(var(--ring) / 0.16) 30% 32%,
+      transparent 33% 53%, rgb(var(--ring) / 0.08) 54% 56%, transparent 57%),
+    radial-gradient(circle at 50% 30%, rgb(255 255 255 / 0.12), rgb(0 0 0 / 0.16) 75%),
+    var(--orb-base, var(--line));
+}
+:root:not([data-scenic]) #status[data-state="listening"] .orb { --orb-base: var(--listening); }
+:root:not([data-scenic]) #status[data-state="thinking"] .orb { --orb-base: var(--thinking); }
+:root:not([data-scenic]) #status[data-state="speaking"] .orb { --orb-base: var(--speaking); }
+:root:not([data-scenic]) #status[data-state="paused"] .orb { --orb-base: var(--paused); }
+:root:not([data-scenic]) #status[data-state="idle"] .orb {
+  --ring: 124 196 255;
+  --orb-base: #1a2538;
+  box-shadow: inset 0 0 0 1px rgb(124 196 255 / 0.14), 0 0 12px -2px rgb(47 111 237 / 0.4);
+  animation: ripple-glow 4s ease-in-out infinite;
+}
+@keyframes ripple-glow {
+  50% { box-shadow: inset 0 0 0 1px rgb(124 196 255 / 0.2), 0 0 18px 0 rgb(47 111 237 / 0.5); }
+}
+
+/* ---------- scenic themes (Sakura night, Neon city) ---------- */
+/* main.ts sets <html data-theme> and, for any theme but Dark, data-scenic. The rules below are the shared layout
+   (see THEMES.md); each theme only fills in the variables and adds a few touches of its own. */
+
+/* --- shared layout --- */
+[data-scenic] {
+  --banner: min(440px, 58vh);
+  --banner-fade: linear-gradient(to bottom, #000 62%, transparent);
+  /* The scene's size and offset, spelled out (rather than "cover") so the dock can paint the same image at the
+     same spot and look see-through while still hiding the transcript that scrolls under it. */
+  --scene-w: max(100vw, calc(var(--banner) * 16 / 9));
+  --scene-y: calc((var(--banner) - var(--scene-w) * 9 / 16) * var(--scene-anchor, 0.72));
+  --scene: var(--scene-img) var(--scene-x, center) var(--scene-y) / var(--scene-w) auto no-repeat;
+  --gutter: clamp(44px, calc((100vw - 640px) / 2), 192px);
+  --edge-size: 192px 800px;
+  font-family: "IBM Plex Sans", system-ui, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  background: var(--bg);
+}
+@media (max-width: 1023px) { [data-scenic] { --edge-size: 96px 400px; } }
+[data-scenic] body { background: transparent; }
+
+/* The scene is a banner fixed behind the top of the page and fades into the plain background below, so the
+   transcript sits somewhere calm. The two overlay layers (sparkle, drift) move only inside the banner. */
+[data-scenic]::before,
+[data-scenic] body::before,
+[data-scenic] body::after {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--banner);
+  z-index: -1;
+  pointer-events: none;
   image-rendering: pixelated;
-  opacity: 0.32;
-  animation: petals 28s linear infinite;
+  -webkit-mask-image: var(--banner-fade);
+  mask-image: var(--banner-fade);
 }
-[data-theme="sakura"] body::after { background-size: 240px 240px; background-position: 70px 40px; opacity: 0.18; animation-duration: 46s; }
-@keyframes petals { to { background-position: -160px 480px; } }
-@media (prefers-reduced-motion: reduce) { [data-theme="sakura"] body::before, [data-theme="sakura"] body::after { animation: none; } }
+[data-scenic]::before { background: var(--scene); }
+[data-scenic] body::before {
+  height: calc(var(--banner) * var(--sparkle-height, 0.45));
+  background: var(--sparkle);
+  opacity: var(--sparkle-opacity, 1);
+  animation: var(--sparkle-anim);
+}
+[data-scenic] body::after {
+  background: var(--drift);
+  opacity: var(--drift-opacity);
+  animation: var(--drift-anim);
+}
+@keyframes twinkle { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+@keyframes drift { to { background-position: var(--drift-to); } }
+@keyframes cruise { to { background-position: var(--sparkle-to); } }
+@keyframes flicker { 0%, 100% { opacity: 1; } 8% { opacity: 0.55; } 10% { opacity: 1; } 62% { opacity: 0.85; } 64% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  [data-scenic] body::before, [data-scenic] body::after, [data-scenic] .dock::before, [data-scenic] .dock::after,
+  [data-scenic] .topbar::before { animation: none; }
+}
 
-[data-theme="sakura"] #status,
-[data-theme="sakura"] .lesson-card,
-[data-theme="sakura"] .wrapup,
-[data-theme="sakura"] details,
-[data-theme="sakura"] .lookup-panel {
-  border: 2px solid var(--line);
-  box-shadow: 4px 4px 0 rgb(255 46 136 / 0.35);
+/* The sticky dock paints the banner scene lined up with the one behind the page, so the scene runs unbroken
+   behind the status card and Start button, with a glowing line along the dock's bottom edge. */
+[data-scenic] .dock {
+  background: var(--scene), var(--bg);
+  image-rendering: pixelated;
+  box-shadow: none;
 }
-[data-theme="sakura"] .wrapup { border-left: 4px solid var(--teacher); }
-[data-theme="sakura"] .dock { box-shadow: 0 2px 0 var(--accent); }
-[data-theme="sakura"] .orb { box-shadow: 0 0 0 3px var(--bg), 0 0 14px currentColor; color: var(--line); }
-[data-theme="sakura"] #status[data-state="listening"] .orb { color: var(--listening); }
-[data-theme="sakura"] #status[data-state="thinking"] .orb { color: var(--thinking); }
-[data-theme="sakura"] #status[data-state="speaking"] .orb { color: var(--speaking); }
+[data-scenic] .dock::before,
+[data-scenic] .dock::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background: var(--rule) 0 0 / 900px 100% repeat-x;
+  animation: var(--rule-anim, none);
+}
+[data-scenic] .dock::after { bottom: -1px; height: 1px; }
+[data-scenic] .dock::before { bottom: -3px; height: 5px; filter: blur(4px); opacity: 0.6; }
 
-[data-theme="sakura"] button,
-[data-theme="sakura"] summary,
-[data-theme="sakura"] h2,
-[data-theme="sakura"] .wrapup h4,
-[data-theme="sakura"] .muted,
-[data-theme="sakura"] .tier-chip,
-[data-theme="sakura"] #drill-count {
-  font-family: var(--pixel);
+/* A small piece reaches in from the screen's top-left corner, over the empty left of the top bar. */
+[data-scenic] .topbar { position: relative; }
+[data-scenic] .topbar::before {
+  content: "";
+  position: absolute;
+  top: var(--corner-y, -6px);
+  left: calc((100% - 100vw) / 2 + var(--corner-x, 0px));
+  width: var(--corner-w, 128px);
+  height: var(--corner-h, 44px);
+  background: var(--corner-img) 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: -1; /* under everything in the dock, above the dock's own painted scene */
+  filter: var(--corner-filter, none);
+  -webkit-mask-image: var(--corner-mask, none);
+  mask-image: var(--corner-mask, none);
+  animation: var(--corner-anim, none);
 }
-[data-theme="sakura"] #start {
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  border: 2px solid #ffd1e6;
-  box-shadow: 4px 4px 0 var(--partner);
-  text-shadow: none;
+
+/* Status card: the theme's small scene shows on its right, darkened toward the left so the text stays readable. */
+[data-scenic] #status {
+  position: relative;
+  /* --status-bg replaces all of this for a theme whose card lets the banner show through (Neon city, Kyoto rain) */
+  background: var(--status-bg,
+    linear-gradient(90deg, rgb(var(--status-tint) / 0.96) 0 36%, rgb(var(--status-tint) / 0.6) 66%, rgb(var(--status-tint) / 0.1)),
+    var(--status-img) right center / auto 100% no-repeat,
+    rgb(var(--status-tint)));
+  image-rendering: pixelated;
+  box-shadow: 0 0 0 1px rgb(var(--glow) / 0.12), 0 0 26px rgb(var(--glow) / 0.14), 0 18px 60px rgb(0 0 0 / 0.45);
 }
-[data-theme="sakura"] #start:active, [data-theme="sakura"] #stop:active, [data-theme="sakura"] #feedback:active {
-  transform: translate(3px, 3px);
-  box-shadow: 1px 1px 0 var(--partner);
+[data-scenic] .orb { background: var(--orb-idle); box-shadow: 0 0 18px -2px currentColor; color: var(--orb-glow); }
+[data-scenic] #status[data-state="listening"] .orb { color: var(--listening); }
+[data-scenic] #status[data-state="thinking"] .orb { color: var(--thinking); }
+[data-scenic] #status[data-state="speaking"] .orb { color: var(--speaking); }
+
+/* The transcript (and the wrap-up cards inside it) sit on a nearly opaque panel so the text is easy to read. The
+   panel lives on ::before so its short fade-out on every side softens only the background, never the text, and
+   the edge art shows through faintly at the sides. */
+[data-scenic] #transcript:not(:empty) {
+  position: relative;
+  isolation: isolate;
+  margin: 0 -16px;
+  padding: 22px 16px;
 }
-[data-theme="sakura"] #stop, [data-theme="sakura"] #feedback { border-width: 2px; box-shadow: 3px 3px 0 var(--line); }
-[data-theme="sakura"] dialog button:not(.icon-btn) { border-width: 2px; box-shadow: 3px 3px 0 var(--line); }
-[data-theme="sakura"] h2, [data-theme="sakura"] .wrapup h3, [data-theme="sakura"] #lesson-title, [data-theme="sakura"] summary {
-  color: #ffd1e6;
-  text-shadow: 0 0 6px var(--accent), 0 0 14px rgb(255 46 136 / 0.6);
+[data-scenic] #transcript:not(:empty)::before {
+  --fade-x: 14px;
+  --fade-y: 22px;
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--sheet);
+  -webkit-mask-image:
+    linear-gradient(90deg, transparent, #000 var(--fade-x), #000 calc(100% - var(--fade-x)), transparent),
+    linear-gradient(transparent, #000 var(--fade-y), #000 calc(100% - var(--fade-y)), transparent);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(90deg, transparent, #000 var(--fade-x), #000 calc(100% - var(--fade-x)), transparent),
+    linear-gradient(transparent, #000 var(--fade-y), #000 calc(100% - var(--fade-y)), transparent);
+  mask-composite: intersect;
 }
-[data-theme="sakura"] .line-P .text { text-shadow: 0 0 8px rgb(79 240 255 / 0.35); }
-[data-theme="sakura"] .line-T .text, [data-theme="sakura"] .line-TE .text { text-shadow: 0 0 8px rgb(255 122 198 / 0.35); }
-[data-theme="sakura"] .fam { height: 6px; }
-[data-theme="sakura"] .fam-fill { background-image: repeating-linear-gradient(to right, transparent 0 4px, rgb(0 0 0 / 0.35) 4px 6px); }
-[data-theme="sakura"] dialog#settings, [data-theme="sakura"] dialog#words { border-bottom: 2px solid var(--accent); }
+@media (min-width: 720px) {
+  [data-scenic] #transcript:not(:empty) { margin: 0 -56px; padding: 30px 56px; }
+  [data-scenic] #transcript:not(:empty)::before { --fade-x: 40px; --fade-y: 30px; }
+}
+[data-scenic] #transcript .wrapup {
+  background: var(--sheet-card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* Screen edges: sparse, dimmed decoration down each side, outside the content column. On a phone it's drawn at
+   half size in a 44px strip and shows faintly through the transcript's fade. */
+[data-scenic]::after,
+[data-scenic] main::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--gutter);
+  z-index: -1;
+  pointer-events: none;
+  background: var(--edge-img) left top / var(--edge-size) repeat-y;
+  image-rendering: pixelated;
+  opacity: var(--edge-opacity, 0.7);
+}
+[data-scenic] main::before { left: auto; right: 0; transform: scaleX(-1); background-position: left 45%; }
+
+/* Glass panels */
+[data-scenic] #status,
+[data-scenic] .lesson-card,
+[data-scenic] .wrapup,
+[data-scenic] details,
+[data-scenic] .word-row {
+  border: 1px solid var(--line);
+  border-radius: var(--radius, 14px);
+  -webkit-backdrop-filter: var(--glass);
+  backdrop-filter: var(--glass);
+}
+[data-scenic] #status { -webkit-backdrop-filter: var(--status-glass, var(--glass)); backdrop-filter: var(--status-glass, var(--glass)); }
+[data-scenic] .lesson-card,
+[data-scenic] .wrapup,
+[data-scenic] details,
+[data-scenic] .word-row { box-shadow: 0 18px 60px rgb(0 0 0 / 0.45); }
+[data-scenic] dialog details,
+[data-scenic] details details,
+[data-scenic] .lesson-card details { box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-scenic] .wrapup { border-left: 3px solid var(--teacher); }
+[data-scenic] .word-row.hard { border-left: 3px solid var(--teacher); }
+
+/* Buttons */
+[data-scenic] #start {
+  box-shadow: 0 0 0 1px rgb(var(--glow) / 0.55), 0 0 22px rgb(var(--glow) / 0.25);
+  transition: filter 0.15s, box-shadow 0.15s;
+}
+[data-scenic] #start:hover { filter: brightness(1.06); box-shadow: 0 0 0 1px rgb(var(--glow) / 0.8), 0 0 28px rgb(var(--glow) / 0.4); }
+[data-scenic] #stop,
+[data-scenic] #feedback {
+  -webkit-backdrop-filter: var(--glass);
+  backdrop-filter: var(--glass);
+}
+[data-scenic] #stop.resume { box-shadow: 0 0 22px rgb(var(--glow) / 0.25); }
+[data-scenic] .replay:hover,
+[data-scenic] .replay:active,
+[data-scenic] #open-words:hover,
+[data-scenic] #open-settings:hover { background: var(--chip); }
+
+[data-scenic] h2,
+[data-scenic] .wrapup h3,
+[data-scenic] #lesson-title { text-shadow: 0 0 6px rgb(var(--glow) / 0.5); }
+
+/* Dialogs and the lookup sheet get a deeper, more opaque glass so text stays readable over the scene. */
+[data-scenic] dialog#settings,
+[data-scenic] dialog#words,
+[data-scenic] .lookup-panel {
+  background: var(--sheet-dialog);
+  -webkit-backdrop-filter: var(--glass);
+  backdrop-filter: var(--glass);
+  border: 1px solid var(--line);
+}
+[data-scenic] dialog#settings,
+[data-scenic] dialog#words { border-top: 0; }
+[data-scenic] .lookup-panel { border-bottom: 0; box-shadow: 0 -18px 60px rgb(0 0 0 / 0.5); }
+[data-scenic] dialog#settings::backdrop,
+[data-scenic] dialog#words::backdrop,
+[data-scenic] .lookup-backdrop { background: rgb(0 0 0 / 0.5); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+
+[data-scenic] input[type="password"]:focus,
+[data-scenic] select:focus,
+[data-scenic] #words-search:focus,
+[data-scenic] .hook-input:focus,
+[data-scenic] #feedback-text:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgb(var(--glow) / 0.2); }
+[data-scenic] .word-filters button.on { box-shadow: 0 0 14px rgb(var(--glow) / 0.3); }
+
+/* --- theme: sakura night --- */
+/* A pixel-art night scene (moon, pagoda, torii, cherry trees), twinkling stars and drifting petals; the status
+   card shows the Miyajima floating torii and the idle orb is a pale moon. */
+:root[data-theme="sakura"] {
+  --bg: #0f1024;
+  --panel: rgb(18 18 44 / 0.74);
+  --text: #f4ede6;
+  --muted: #a7a3c4;
+  --partner: #8fc3ff;
+  --teacher: #ffcf7a;
+  --repeat: #7fe0c0;
+  --you: #c3a6ff;
+  --listening: #7fe0c0;
+  --thinking: #ffb547;
+  --speaking: #ff9eb8;
+  --field: rgb(12 12 32 / 0.8);
+  --chip: rgb(43 43 77 / 0.75);
+  --line: rgb(255 158 184 / 0.28);
+  --accent: #ff9eb8;
+  --on-accent: #2a0d18;
+  --group: rgb(23 24 48 / 0.7);
+  --paused: #5d5a80;
+  --glow: 255 158 184;
+  --glass: blur(14px) saturate(1.3);
+  --rule: linear-gradient(90deg, #ff6a4d, #ff9eb8 25%, #ffcf7a 50%, #ff9eb8 75%, #ff6a4d);
+
+  --scene-img: url("/sakura-scene.png");
+  --sparkle: url("/sakura-stars.svg") 0 0 / 240px 240px;
+  --sparkle-anim: twinkle 5s ease-in-out infinite;
+  --drift: url("/sakura-petals.svg") 0 0 / 220px 220px;
+  --drift-to: -220px 660px;
+  --drift-opacity: 0.28;
+  --drift-anim: drift 32s linear infinite;
+  --status-img: url("/sakura-status.png");
+  --status-tint: 18 18 44;
+  --edge-img: url("/sakura-edge.png");
+  --corner-img: url("/sakura-corner.png");
+  --sheet: rgb(21 21 47 / 0.88);
+  --sheet-card: #1c1c3c;
+  --sheet-dialog: rgb(15 16 36 / 0.88);
+  --orb-idle:
+    radial-gradient(circle at 34% 38%, #e0cca2 0 11%, transparent 12%),
+    radial-gradient(circle at 63% 64%, #e0cca2 0 8%, transparent 9%),
+    radial-gradient(circle at 60% 30%, #e0cca2 0 5%, transparent 6%),
+    #f3e6c6;
+  --orb-glow: rgb(246 231 200 / 0.55);
+}
+
+/* --- theme: neon city --- */
+/* A rainy cyberpunk night: neon towers, signs and an elevated rail over a wet street, with rain and distant
+   flying traffic in a taller banner. The status card has no scene of its own: it's slightly see-through so the
+   city shows behind it. The idle orb is a neon ring; sharper corners and monospace UI labels. */
+:root[data-theme="neon"] {
+  --bg: #07080f;
+  --panel: rgb(10 12 26 / 0.78);
+  --text: #e6f1ff;
+  --muted: #8a93b8;
+  --partner: #3df2ff;
+  --teacher: #ffc857;
+  --repeat: #7dff9b;
+  --you: #ff7ae0;
+  --listening: #3dffb0;
+  --thinking: #ffc857;
+  --speaking: #3df2ff;
+  --field: rgb(5 6 14 / 0.85);
+  --chip: rgb(30 34 64 / 0.75);
+  --line: rgb(61 242 255 / 0.22);
+  --accent: #ff2a6d;
+  --on-accent: #14020a;
+  --group: rgb(12 14 30 / 0.7);
+  --paused: #4d5270;
+  --glow: 255 42 109;
+  --glass: blur(12px) saturate(1.4);
+  --radius: 6px;
+  --rule: linear-gradient(90deg, #3df2ff, #ff2a6d 25%, #b14dff 50%, #ff2a6d 75%, #3df2ff);
+  --rule-anim: flicker 7s steps(1) infinite;
+
+  --scene-img: url("/neon-scene.png");
+  --sparkle: url("/neon-traffic.png") 0 0 / 960px 180px;
+  --sparkle-to: 960px 0;
+  --sparkle-anim: cruise 70s linear infinite;
+  --drift: url("/neon-rain.png") 0 0 / 120px 480px;
+  --drift-to: -120px 480px;
+  --drift-opacity: 0.22;
+  --drift-anim: drift 2.6s linear infinite;
+  --banner: min(560px, 72vh);
+  --status-img: none;
+  --status-tint: 10 11 24;
+  --status-bg: rgb(10 11 24 / 0.6);
+  --status-glass: none;
+  --edge-img: url("/neon-edge.png");
+  --corner-img: url("/neon-corner.png");
+  /* A tall tower at the left edge: it runs up past the top of the screen, down behind the see-through status
+     card, and fades out before the Start button. Dimmed a little so it stays in the background. */
+  --corner-w: 96px;
+  --corner-h: 240px;
+  --corner-x: -4px;
+  --corner-y: -24px;
+  --corner-filter: brightness(0.8);
+  --corner-mask: linear-gradient(to bottom, #000 62%, transparent 92%);
+  --sheet: rgb(12 14 28 / 0.9);
+  --sheet-card: #141832;
+  --sheet-dialog: rgb(8 9 20 / 0.9);
+  --orb-idle:
+    radial-gradient(circle, #3df2ff 0 13%, transparent 15% 45%, #3df2ff 47% 56%, transparent 58%),
+    #0a0b18;
+  --orb-glow: rgb(61 242 255 / 0.6);
+}
+[data-theme="neon"] :is(button, summary, .who, .tier-chip, #drill-count, .word-filters button) {
+  font-family: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+}
+[data-theme="neon"] #start { text-transform: uppercase; letter-spacing: 0.12em; }
+[data-theme="neon"] h2,
+[data-theme="neon"] .wrapup h3,
+[data-theme="neon"] #lesson-title { text-shadow: 0 0 6px rgb(61 242 255 / 0.5); }
+
+/* --- theme: kyoto rain --- */
+/* A small old wooden shop under a heavy green canopy in the hills at dusk, in the rain: warm light from its
+   shelves, a vending machine, hydrangeas and wet flagstones. Straight gentle rain and slow mist in the banner.
+   The status card is see-through. A maple branch, just turning red, reaches in from the corner; bamboo at
+   the edges. Deep greens with warm amber lights; the idle orb is a paper lantern and the headings are serif. */
+:root[data-theme="kyoto"] {
+  --bg: #111916;
+  --panel: rgb(24 34 30 / 0.78);
+  --text: #ece6d8;
+  --muted: #9fa89c;
+  --partner: #9cd0c4;
+  --teacher: #f0b866;
+  --repeat: #b4d68a;
+  --you: #e0a8c0;
+  --listening: #b4d68a;
+  --thinking: #f0b866;
+  --speaking: #9cd0c4;
+  --field: rgb(12 18 16 / 0.85);
+  --chip: rgb(44 58 50 / 0.7);
+  --line: rgb(240 176 96 / 0.2);
+  --accent: #f0aa5a;
+  --on-accent: #2a1a0c;
+  --group: rgb(22 32 28 / 0.7);
+  --paused: #5e6a62;
+  --glow: 240 170 90;
+  --glass: blur(10px) saturate(1.1);
+  --radius: 10px;
+  --rule: linear-gradient(90deg, #3a5a40, #f0aa5a 30%, #ffe0a8 50%, #f0aa5a 70%, #3a5a40);
+
+  --banner: min(560px, 72vh);
+  --scene-img: url("/kyoto-scene.png");
+  --scene-anchor: 0.1;
+  --sparkle: url("/kyoto-mist.png") 0 100% / 960px 240px repeat-x;
+  --sparkle-height: 0.8;
+  --sparkle-to: 960px 100%;
+  --sparkle-opacity: 0.3;
+  --sparkle-anim: cruise 140s linear infinite;
+  --drift: url("/kyoto-rain.png") 0 0 / 120px 480px;
+  --drift-to: 0 480px;
+  --drift-opacity: 0.24;
+  --drift-anim: drift 4.5s linear infinite;
+  --status-img: none;
+  --status-tint: 16 24 21;
+  --status-bg: rgb(16 24 21 / 0.6);
+  --status-glass: none;
+  --edge-img: url("/kyoto-edge.png");
+  /* A close maple branch at 4x along the top bar; a twig dips down the left margin. */
+  --corner-img: url("/kyoto-corner.png");
+  --corner-w: 192px;
+  --corner-h: 160px;
+  --corner-x: -8px;
+  --corner-y: -10px;
+  --corner-mask: linear-gradient(to bottom, #000 70%, transparent 98%);
+  --sheet: rgb(22 31 27 / 0.9);
+  --sheet-card: #1e2a25;
+  --sheet-dialog: rgb(18 26 23 / 0.92);
+  /* a paper lantern: warm centre, darker edge, ribs */
+  --orb-idle:
+    repeating-linear-gradient(to bottom, transparent 0 5px, rgb(80 40 20 / 0.35) 5px 6px),
+    radial-gradient(circle at 50% 45%, #ffe2a8 0 22%, #e8a65a 50%, #a8562a 72%);
+  --orb-glow: rgb(242 179 90 / 0.6);
+}
+/* On a phone only a slice of the banner shows: pan it right so the shop's window is in view. */
+@media (max-width: 720px) {
+  :root[data-theme="kyoto"] { --scene-x: 80%; }
+}
+[data-theme="kyoto"] :is(h2, .wrapup h3, #lesson-title, #status-label) {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", Georgia, serif;
+}
